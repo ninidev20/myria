@@ -42,12 +42,13 @@ Fusionar a `main` publica, una vez que el repo esté conectado.
 src/
   app.css              estilos globales y paleta
   app.html             plantilla HTML
-  lib/HeroScene.svelte escena isométrica de la portada
-  lib/iso.ts           proyección isométrica y figuras
-  lib/Logo.svelte      logo
+  lib/Logo.svelte      logo de la barra
+  lib/mundo/           mundo de muestra, portada (imagen fija) y escena 3D en vivo con three.js
   routes/+page.svelte  la landing
+  routes/logo/         página temporal con las variantes de logo para elegir
   routes/404/          página de error
-static/                favicon y robots.txt
+static/                favicon, logos, renders, imagen para compartir, robots.txt y sitemap.xml
+herramientas/          scripts que generan logos, renders e imagen para compartir
 wrangler.jsonc         configuración de Cloudflare Workers
 ```
 

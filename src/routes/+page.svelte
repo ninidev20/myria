@@ -1,8 +1,11 @@
 <script lang="ts">
-	import HeroScene from '#lib/HeroScene.svelte';
+	import MundoVivo from '#lib/mundo/MundoVivo.svelte';
 	import Logo from '#lib/Logo.svelte';
 
 	const REPO = 'https://github.com/ninidev20/myria';
+	const SITIO = 'https://myria.ninidev20.dev/';
+	const ALT_COMPARTIR =
+		'Logo de Myria junto a tres islas flotantes hechas de bloques, con el lema Infinitos mundos. Infinitas posibilidades.';
 	const NINIDEV20 = 'https://ninidev20.dev';
 	const DISCORD = 'https://discord.gg/rSGZqsykDk';
 
@@ -61,6 +64,22 @@
 		content="Plataforma open source para crear y jugar mundos en el navegador. En construcción."
 	/>
 	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Myria" />
+	<meta property="og:locale" content="es_LA" />
+	<link rel="canonical" href={SITIO} />
+	<meta property="og:url" content={SITIO} />
+	<meta property="og:image" content="{SITIO}compartir.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={ALT_COMPARTIR} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Myria · Infinitos mundos. Infinitas posibilidades." />
+	<meta
+		name="twitter:description"
+		content="Plataforma open source para crear y jugar mundos en el navegador. En construcción."
+	/>
+	<meta name="twitter:image" content="{SITIO}compartir.jpg" />
+	<meta name="twitter:image:alt" content={ALT_COMPARTIR} />
 </svelte:head>
 
 <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -103,7 +122,7 @@
 			</p>
 		</div>
 		<div class="hero-escena">
-			<HeroScene />
+			<MundoVivo />
 		</div>
 	</section>
 
