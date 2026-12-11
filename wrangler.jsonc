@@ -1,0 +1,13 @@
+{
+	// Cloudflare Workers Builds: comando de build `bun run build`, comando de deploy `bunx wrangler deploy`.
+	// Solo sirve archivos estáticos: no hay código de servidor ni se guarda nada de quien visita.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "myria",
+	"compatibility_date": "2026-12-01",
+	// Dominio propio: al desplegar, Cloudflare crea el registro DNS y el certificado.
+	"routes": [{ "pattern": "myria.ninidev20.dev", "custom_domain": true }],
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "404-page"
+	}
+}

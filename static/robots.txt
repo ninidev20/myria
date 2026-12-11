@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://myria.ninidev20.dev/sitemap.xml
