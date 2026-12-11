@@ -22,10 +22,6 @@ _Evitar_: modo local, un jugador
 Una sesión entre amigos conectados de navegador a navegador, sin pasar por un servidor de juego.
 _Evitar_: sala, lobby (para esto)
 
-**Anfitrión**:
-El jugador cuyo navegador lleva la verdad del mundo durante una partida P2P.
-_Evitar_: host, dueño, servidor
-
 **Servidor comunitario**:
 Un servidor de Myria que corre una persona o comunidad, fuera del servicio oficial.
 _Evitar_: servidor privado, servidor propio
