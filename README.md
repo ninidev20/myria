@@ -28,7 +28,7 @@ bun run preview  # sirve build/ en local
 
 ### Publicación (Cloudflare Workers Builds)
 
-Se publica conectando este repo en Cloudflare con Workers Builds, sin workflow de GitHub ni tokens en el repo:
+El repo ya está conectado a Cloudflare con Workers Builds: cada push a `main` construye y publica el sitio en https://myria.ninidev20.dev, sin workflow de GitHub ni tokens en el repo.
 
 - Comando de build: `bun run build`
 - Comando de deploy: `bunx cf deploy build`
