@@ -1,11 +1,10 @@
 <script lang="ts">
-	import MundoVivo from '#lib/mundo/MundoVivo.svelte';
 	import Logo from '#lib/Logo.svelte';
 
 	const REPO = 'https://github.com/ninidev20/myria';
 	const SITIO = 'https://myria.ninidev20.dev/';
 	const ALT_COMPARTIR =
-		'Logo de Myria junto a tres islas flotantes hechas de bloques, con el lema Infinitos mundos. Infinitas posibilidades.';
+		'Logo de Myria sobre una ilustración de islas flotantes hechas de bloques al atardecer, con el lema Infinitos mundos. Infinitas posibilidades.';
 	const NINIDEV20 = 'https://ninidev20.dev';
 	const DISCORD = 'https://discord.gg/rSGZqsykDk';
 
@@ -100,29 +99,44 @@
 </header>
 
 <main id="contenido">
-	<section class="hero contenedor" aria-labelledby="titulo">
-		<div class="hero-texto">
-			<p class="etiqueta">Proyecto open source de NiniDev20 · en construcción</p>
-			<h1 id="titulo">
-				Myria
-				<span class="lema">Infinitos mundos. Infinitas posibilidades.</span>
-			</h1>
-			<p class="intro">
-				Una plataforma libre para crear y jugar mundos en el navegador. Cada mundo puede tener sus
-				propias reglas: una carrera, una aventura, una ciudad entera o algo que nadie ha inventado
-				todavía.
-			</p>
-			<div class="acciones">
-				<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
-				<a class="boton boton-sec" href="#ruta">Ver la hoja de ruta</a>
+	<section class="hero" aria-labelledby="titulo">
+		<picture class="hero-fondo">
+			<source
+				type="image/avif"
+				srcset="/portada/myria-640.avif 640w, /portada/myria-1024.avif 1024w, /portada/myria-1672.avif 1672w"
+				sizes="100vw"
+			/>
+			<img
+				src="/portada/myria-1024.webp"
+				srcset="/portada/myria-640.webp 640w, /portada/myria-1024.webp 1024w, /portada/myria-1672.webp 1672w"
+				sizes="100vw"
+				width="1672"
+				height="941"
+				alt="Tres islas flotantes hechas de bloques sobre un mar de nubes al atardecer: una con una pista de carreras, otra con un faro y una casa, y otra con un templo de columnas, unidas por puentes y con cascadas."
+				fetchpriority="high"
+			/>
+		</picture>
+		<div class="contenedor hero-interno">
+			<div class="hero-texto">
+				<p class="etiqueta">Proyecto open source de NiniDev20 · en construcción</p>
+				<h1 id="titulo">
+					Myria
+					<span class="lema">Infinitos mundos. Infinitas posibilidades.</span>
+				</h1>
+				<p class="intro">
+					Una plataforma libre para crear y jugar mundos en el navegador. Cada mundo puede tener sus
+					propias reglas: una carrera, una aventura, una ciudad entera o algo que nadie ha inventado
+					todavía.
+				</p>
+				<div class="acciones">
+					<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
+					<a class="boton boton-sec" href="#ruta">Ver la hoja de ruta</a>
+				</div>
+				<p class="aviso">
+					Myria todavía no se puede jugar. Estamos diseñando y probando las piezas; aquí contamos hacia
+					dónde vamos.
+				</p>
 			</div>
-			<p class="aviso">
-				Myria todavía no se puede jugar. Estamos diseñando y probando las piezas; aquí contamos hacia
-				dónde vamos.
-			</p>
-		</div>
-		<div class="hero-escena">
-			<MundoVivo />
 		</div>
 	</section>
 
@@ -390,13 +404,52 @@
 		}
 	}
 
-	/* Hero */
+	/* Hero: ilustración de fondo a todo el ancho, texto sobre un degradado oscuro. */
 	.hero {
+		position: relative;
+		isolation: isolate;
 		display: grid;
-		grid-template-columns: 1.05fr 1fr;
 		align-items: center;
-		gap: 2rem;
-		padding-block: clamp(2.5rem, 7vw, 6rem) clamp(2rem, 5vw, 4rem);
+		min-height: clamp(560px, 86vh, 820px);
+		padding-block: clamp(2.5rem, 7vw, 6rem);
+		overflow: hidden;
+	}
+
+	.hero-fondo {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+	}
+
+	.hero-fondo img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: 62% center;
+	}
+
+	.hero-fondo::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(to bottom, transparent 65%, var(--fondo)),
+			linear-gradient(
+				90deg,
+				rgb(12 11 29 / 0.92) 0%,
+				rgb(12 11 29 / 0.8) 32%,
+				rgb(12 11 29 / 0.25) 60%,
+				transparent 80%
+			);
+	}
+
+	.hero-interno {
+		position: relative;
+	}
+
+	.hero-texto {
+		max-width: 36rem;
+		text-shadow: 0 2px 18px rgb(12 11 29 / 0.6);
 	}
 
 	.etiqueta {
@@ -455,20 +508,30 @@
 		max-width: 36rem;
 	}
 
-	.hero-escena {
-		min-width: 0;
-	}
-
 	@media (max-width: 900px) {
 		.hero {
-			grid-template-columns: 1fr;
+			min-height: 0;
+			padding-block: 0 clamp(2rem, 6vw, 3rem);
+			align-items: start;
 		}
 
-		.hero-escena {
-			order: -1;
-			max-width: 520px;
-			width: 100%;
-			margin-inline: auto;
+		.hero-fondo {
+			position: relative;
+			z-index: 0;
+			aspect-ratio: 16 / 10;
+			margin-bottom: -2.5rem;
+		}
+
+		.hero-fondo::after {
+			background: linear-gradient(to bottom, transparent 55%, var(--fondo));
+		}
+
+		.hero-fondo img {
+			object-position: center;
+		}
+
+		.hero-texto {
+			max-width: none;
 		}
 	}
 

@@ -1,30 +1,35 @@
-# Arma la imagen para compartir (1200 × 630) con el logo y el render de la portada.
-# Uso: python herramientas/compartir.py renders/hero.png renders/logo.png static/compartir.jpg
-# renders/logo.png es static/marca/logo-a.svg rasterizado a 500 px de ancho con fondo transparente.
+# Arma la imagen para compartir (1200 × 630): la ilustración de portada con el logo encima.
+# Uso: python herramientas/compartir.py portada.png logo.png static/compartir.jpg
+# portada.png es la ilustración original; logo.png es static/marca/logo-a.svg rasterizado
+# a 460 px de ancho con fondo transparente. Necesita Pillow y la fuente Inter.
 import sys
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
-render, logo_png, salida = sys.argv[1:4]
+portada, logo_png, salida = sys.argv[1:4]
 W, H = 1200, 630
 INTER = '/usr/share/fonts/opentype/inter/'
 
-bg = Image.new('RGBA', (W, H), (12, 11, 29, 255))
-brillo = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-d = ImageDraw.Draw(brillo)
-d.ellipse((620, 60, 1180, 600), fill=(169, 163, 255, 60))
-d.ellipse((560, 180, 960, 560), fill=(126, 240, 210, 45))
-bg.alpha_composite(brillo.filter(ImageFilter.GaussianBlur(70)))
+# Ilustración recortada para cubrir 1200 × 630, centrada.
+im = Image.open(portada).convert('RGB')
+escala = max(W / im.width, H / im.height)
+im = im.resize((round(im.width * escala), round(im.height * escala)), Image.LANCZOS)
+x, y = (im.width - W) // 2, (im.height - H) // 2
+bg = im.crop((x, y, x + W, y + H)).convert('RGBA')
 
-hero = Image.open(render)
-hero = hero.resize((int(hero.width * 600 / hero.height), 600), Image.LANCZOS)
-bg.alpha_composite(hero, (W - hero.width + 110, 20))
-bg.alpha_composite(Image.open(logo_png).convert('RGBA'), (64, 180))
+# Degradado oscuro a la izquierda para que el logo y el lema se lean.
+sombra = Image.new('RGBA', (W, H))
+d = ImageDraw.Draw(sombra)
+for i in range(W):
+    t = i / W
+    a = 235 if t < 0.28 else max(0, round(235 * (1 - (t - 0.28) / 0.34)))
+    d.line([(i, 0), (i, H)], fill=(12, 11, 29, a))
+bg.alpha_composite(sombra)
 
+bg.alpha_composite(Image.open(logo_png).convert('RGBA'), (60, 190))
 d = ImageDraw.Draw(bg)
-grande = ImageFont.truetype(INTER + 'Inter-Bold.otf', 38)
-chica = ImageFont.truetype(INTER + 'Inter-Medium.otf', 24)
-d.text((70, 350), 'Infinitos mundos.', font=grande, fill=(241, 239, 255))
-d.text((70, 398), 'Infinitas posibilidades.', font=grande, fill=(241, 239, 255))
-d.text((70, 470), 'Plataforma open source para crear y jugar', font=chica, fill=(196, 192, 230))
-d.text((70, 502), 'mundos en el navegador · en construcción', font=chica, fill=(196, 192, 230))
-bg.convert('RGB').save(salida, quality=88, optimize=True, progressive=True)
+grande = ImageFont.truetype(INTER + 'Inter-Bold.otf', 36)
+d.text((66, 340), 'Infinitos mundos.', font=grande, fill=(241, 239, 255))
+d.text((66, 386), 'Infinitas posibilidades.', font=grande, fill=(241, 239, 255))
+chica = ImageFont.truetype(INTER + 'Inter-Medium.otf', 22)
+d.text((66, 452), 'Open source · en construcción', font=chica, fill=(196, 192, 230))
+bg.convert('RGB').save(salida, quality=86, optimize=True, progressive=True)

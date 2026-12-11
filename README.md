@@ -43,14 +43,18 @@ src/
   app.css              estilos globales y paleta
   app.html             plantilla HTML
   lib/Logo.svelte      logo de la barra
-  lib/mundo/           mundo de muestra, portada (imagen fija) y escena 3D en vivo con three.js
   routes/+page.svelte  la landing
   routes/logo/         página temporal con las variantes de logo para elegir
   routes/404/          página de error
-static/                favicon, logos, renders, imagen para compartir, robots.txt y sitemap.xml
-herramientas/          scripts que generan logos, renders e imagen para compartir
+static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
+herramientas/          scripts que generan los logos y la imagen para compartir
 wrangler.jsonc         configuración de Cloudflare Workers
 ```
+
+## Créditos
+
+- La ilustración de la portada (`static/portada/`) fue generada con IA por Ricardo (NiniDev20). La imagen para compartir (`static/compartir.jpg`) usa esa ilustración con el logo encima.
+- Los logos (`static/marca/`) son originales y se generan con `herramientas/logos.mjs`.
 
 ## Licencia
 
