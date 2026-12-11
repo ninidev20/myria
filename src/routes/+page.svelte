@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Logo from '#lib/Logo.svelte';
+	import LogoAnimado from '#lib/LogoAnimado.svelte';
 
 	const REPO = 'https://github.com/ninidev20/myria';
 	const SITIO = 'https://myria.ninidev20.dev/';
 	const ALT_COMPARTIR =
-		'Logo de Myria sobre una ilustración de islas flotantes hechas de bloques al atardecer, con el lema Infinitos mundos. Infinitas posibilidades.';
+		'Logo de Myria, una puerta en arco rodeada de pétalos de colores, sobre una ilustración de islas flotantes hechas de bloques al atardecer, con el lema Infinitos mundos. Infinitas posibilidades.';
 	const NINIDEV20 = 'https://ninidev20.dev';
 	const DISCORD = 'https://discord.gg/rSGZqsykDk';
 
@@ -118,6 +119,7 @@
 		</picture>
 		<div class="contenedor hero-interno">
 			<div class="hero-texto">
+				<div class="hero-logo"><LogoAnimado /></div>
 				<p class="etiqueta">Proyecto open source de NiniDev20 · en construcción</p>
 				<h1 id="titulo">
 					Myria
@@ -450,6 +452,17 @@
 	.hero-texto {
 		max-width: 36rem;
 		text-shadow: 0 2px 18px rgb(12 11 29 / 0.6);
+	}
+
+	.hero-logo {
+		width: clamp(96px, 12vw, 132px);
+		margin-bottom: 1.25rem;
+		filter: drop-shadow(0 6px 24px rgb(12 11 29 / 0.55));
+	}
+
+	.hero-logo :global(svg) {
+		width: 100%;
+		height: auto;
 	}
 
 	.etiqueta {

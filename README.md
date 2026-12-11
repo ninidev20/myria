@@ -42,9 +42,10 @@ Fusionar a `main` publica, una vez que el repo esté conectado.
 src/
   app.css              estilos globales y paleta
   app.html             plantilla HTML
-  lib/Logo.svelte      logo de la barra
+  lib/Logo.svelte      ícono de la barra
+  lib/LogoAnimado.svelte  logo de la portada, con los pétalos que se abren
+  lib/marca/piezas.ts  piezas del logo (generado por herramientas/logos.mjs)
   routes/+page.svelte  la landing
-  routes/logo/         página temporal con las variantes de logo para elegir
   routes/404/          página de error
 static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
 herramientas/          scripts que generan los logos y la imagen para compartir
@@ -54,7 +55,7 @@ wrangler.jsonc         configuración de Cloudflare Workers
 ## Créditos
 
 - La ilustración de la portada (`static/portada/`) fue generada con IA por Ricardo (NiniDev20). La imagen para compartir (`static/compartir.jpg`) usa esa ilustración con el logo encima.
-- Los logos (`static/marca/`) son originales y se generan con `herramientas/logos.mjs`.
+- El logo (una puerta en arco rodeada de pétalos de colores) fue generado con IA por Ricardo (NiniDev20) y vectorizado a mano. Sus versiones en `static/marca/`, el ícono (`static/favicon.svg`, `static/apple-touch-icon.png`) y las piezas que usa la página salen de `herramientas/logos.mjs`.
 
 ## Licencia
 

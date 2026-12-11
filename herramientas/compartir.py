@@ -1,7 +1,7 @@
 # Arma la imagen para compartir (1200 × 630): la ilustración de portada con el logo encima.
 # Uso: python herramientas/compartir.py portada.png logo.png static/compartir.jpg
-# portada.png es la ilustración original; logo.png es static/marca/logo-a.svg rasterizado
-# a 460 px de ancho con fondo transparente. Necesita Pillow y la fuente Inter.
+# portada.png es la ilustración original; logo.png es static/marca/logo-oscuro.svg rasterizado
+# a 250 px de alto con fondo transparente. Necesita Pillow y la fuente Inter.
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -25,11 +25,11 @@ for i in range(W):
     d.line([(i, 0), (i, H)], fill=(12, 11, 29, a))
 bg.alpha_composite(sombra)
 
-bg.alpha_composite(Image.open(logo_png).convert('RGBA'), (60, 190))
+bg.alpha_composite(Image.open(logo_png).convert('RGBA'), (56, 64))
 d = ImageDraw.Draw(bg)
 grande = ImageFont.truetype(INTER + 'Inter-Bold.otf', 36)
-d.text((66, 340), 'Infinitos mundos.', font=grande, fill=(241, 239, 255))
-d.text((66, 386), 'Infinitas posibilidades.', font=grande, fill=(241, 239, 255))
+d.text((66, 350), 'Infinitos mundos.', font=grande, fill=(241, 239, 255))
+d.text((66, 396), 'Infinitas posibilidades.', font=grande, fill=(241, 239, 255))
 chica = ImageFont.truetype(INTER + 'Inter-Medium.otf', 22)
-d.text((66, 452), 'Open source · en construcción', font=chica, fill=(196, 192, 230))
+d.text((66, 462), 'Open source · en construcción', font=chica, fill=(196, 192, 230))
 bg.convert('RGB').save(salida, quality=86, optimize=True, progressive=True)
