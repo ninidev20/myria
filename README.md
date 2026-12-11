@@ -31,8 +31,9 @@ bun run preview  # sirve build/ en local
 Se publica conectando este repo en Cloudflare con Workers Builds, sin workflow de GitHub ni tokens en el repo:
 
 - Comando de build: `bun run build`
-- Comando de deploy: `bunx wrangler deploy`
-- Configuración: `wrangler.jsonc` (solo archivos estáticos de `build/`, con `404.html`, y el dominio `myria.ninidev20.dev`).
+- Comando de deploy: `bunx cf deploy build`
+- Configuración: `cloudflare.config.ts`, para el CLI `cf` de Cloudflare (solo archivos estáticos de `build/`, con `404.html`, y el dominio `myria.ninidev20.dev`).
+- Para probar sin subir nada: `bun run build && bunx cf deploy build --dry-run`.
 
 Fusionar a `main` publica, una vez que el repo esté conectado.
 
@@ -49,7 +50,7 @@ src/
   routes/404/          página de error
 static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
 herramientas/          scripts que generan los logos y la imagen para compartir
-wrangler.jsonc         configuración de Cloudflare Workers
+cloudflare.config.ts   configuración de Cloudflare (CLI cf)
 ```
 
 ## Créditos

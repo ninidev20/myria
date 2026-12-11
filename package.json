@@ -18,16 +18,16 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "deploy": "bun run build && wrangler deploy"
+    "deploy": "bun run build && cf deploy build"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "cf": "^1.0.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
-    "wrangler": "^4.173.1"
+    "vite": "^8.4.2"
   }
 }
