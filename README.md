@@ -16,22 +16,22 @@ Sitio estático hecho con SvelteKit (Svelte 5 + TypeScript), CSS nativo y sin de
 
 ### Desarrollo
 
-Requiere Node 22 o más nuevo. El gestor de paquetes es npm.
+Requiere Bun 1.4 o más nuevo (y Node 22 o más nuevo, que usan Vite y Wrangler). El gestor de paquetes es Bun.
 
 ```bash
-npm install
-npm run dev      # servidor local
-npm run check    # tipos y Svelte
-npm run build    # genera build/
-npm run preview  # sirve build/ en local
+bun install
+bun run dev      # servidor local
+bun run check    # tipos y Svelte
+bun run build    # genera build/
+bun run preview  # sirve build/ en local
 ```
 
 ### Publicación (Cloudflare Workers Builds)
 
 Se publica conectando este repo en Cloudflare con Workers Builds, sin workflow de GitHub ni tokens en el repo:
 
-- Comando de build: `npm run build`
-- Comando de deploy: `npx wrangler deploy`
+- Comando de build: `bun run build`
+- Comando de deploy: `bunx wrangler deploy`
 - Configuración: `wrangler.jsonc` (solo archivos estáticos de `build/`, con `404.html`).
 
 Fusionar a `main` publica, una vez que el repo esté conectado.

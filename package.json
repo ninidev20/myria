@@ -9,7 +9,7 @@
     "#lib": "./src/lib",
     "#lib/*": "./src/lib/*"
   },
-  "packageManager": "npm@10.9.9",
+  "packageManager": "bun@1.4.4",
   "engines": {
     "node": ">=22"
   },
@@ -18,7 +18,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "bun run build && wrangler deploy"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",
