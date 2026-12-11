@@ -30,9 +30,17 @@ _Evitar_: modo local, un jugador
 Una sesión entre amigos conectados de navegador a navegador, sin pasar por un servidor de juego.
 _Evitar_: sala, lobby (para esto)
 
+**Anfitrión**:
+El jugador que abre una partida P2P e invita a los demás; su navegador guarda el mundo y corre los mods, y si se va, la partida termina.
+_Evitar_: host, servidor, dueño de la sala
+
 **Link de invitación**:
-El enlace que un jugador comparte para que sus amigos entren a su partida P2P.
+El enlace que el anfitrión comparte para que sus amigos entren a su partida P2P; dura mientras la partida esté abierta.
 _Evitar_: código de sala, invitación
+
+**Señalización**:
+El servicio pequeño en Cloudflare que solo ayuda a dos navegadores a encontrarse; no ve la partida.
+_Evitar_: servidor de juego, relé, lobby
 
 **Servidor comunitario**:
 Un servidor de Myria que corre una persona o comunidad, fuera del servicio oficial.
@@ -51,6 +59,14 @@ _Evitar_: plan premium, suscripción
 **Mundo**:
 Todo lo que un jugador puede abrir y jugar: los bloques, sus reglas y sus mods. Un mundo con mods que cambian cómo se juega sigue siendo un mundo, y todos viven en la lista de mundos de cada jugador.
 _Evitar_: experiencia, juego, mapa, nivel
+
+**Copia**:
+Un mundo descargado que pasa a ser del jugador, independiente del original y con el crédito de su autor.
+_Evitar_: fork, clon, versión
+
+**Forma de bloque**:
+La figura que ocupa un bloque dentro de su celda: cubo, medio bloque, escalón o rampa en la fase 0, y formas libres más adelante.
+_Evitar_: modelo, malla, tipo de bloque (cuando se habla de la figura)
 
 **Mod**:
 Contenido con código que un creador agrega a un mundo y que corre aislado del resto.
