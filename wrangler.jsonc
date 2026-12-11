@@ -1,0 +1,11 @@
+{
+	// Cloudflare Workers Builds: comando de build `npm run build`, comando de deploy `npx wrangler deploy`.
+	// Solo sirve archivos estáticos: no hay código de servidor ni se guarda nada de quien visita.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "myria",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "404-page"
+	}
+}

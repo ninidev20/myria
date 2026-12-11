@@ -1,7 +1,56 @@
 # Myria
 
-Infinitos mundos. Infinitas posibilidades.
+**Infinitos mundos. Infinitas posibilidades.**
 
-Plataforma open source de NiniDev20 para crear y jugar mundos en el navegador. En definición.
+Myria es una plataforma open source de [NiniDev20](https://ninidev20.dev) para crear y jugar mundos en el navegador: sin registro, funcionando offline, con amigos de navegador a navegador (P2P) y con mods abiertos que corren aislados.
 
-Licencia: [AGPL-3.0-or-later](./LICENSE).
+> Estado: en definición. Todavía no hay juego que probar; este repositorio arranca con la página de presentación (landing).
+
+## La landing
+
+Sitio estático hecho con SvelteKit (Svelte 5 + TypeScript), CSS nativo y sin dependencias de interfaz. Se prerenderiza a HTML en `build/` y lo sirve Cloudflare Workers como archivos estáticos.
+
+- Sin cookies, sin rastreadores y sin fuentes externas: usa las fuentes del sistema.
+- Respeta `prefers-reduced-motion` (las islas dejan de flotar).
+- La escena de la portada es SVG isométrico generado en código (`src/lib/iso.ts`), sin imágenes.
+
+### Desarrollo
+
+Requiere Node 22 o más nuevo. El gestor de paquetes es npm.
+
+```bash
+npm install
+npm run dev      # servidor local
+npm run check    # tipos y Svelte
+npm run build    # genera build/
+npm run preview  # sirve build/ en local
+```
+
+### Publicación (Cloudflare Workers Builds)
+
+Se publica conectando este repo en Cloudflare con Workers Builds, sin workflow de GitHub ni tokens en el repo:
+
+- Comando de build: `npm run build`
+- Comando de deploy: `npx wrangler deploy`
+- Configuración: `wrangler.jsonc` (solo archivos estáticos de `build/`, con `404.html`).
+
+Fusionar a `main` publica, una vez que el repo esté conectado.
+
+## Estructura
+
+```
+src/
+  app.css              estilos globales y paleta
+  app.html             plantilla HTML
+  lib/HeroScene.svelte escena isométrica de la portada
+  lib/iso.ts           proyección isométrica y figuras
+  lib/Logo.svelte      logo
+  routes/+page.svelte  la landing
+  routes/404/          página de error
+static/                favicon y robots.txt
+wrangler.jsonc         configuración de Cloudflare Workers
+```
+
+## Licencia
+
+[AGPL-3.0-or-later](./LICENSE). Si alojas una versión modificada para otras personas, debes ofrecerles su código fuente.
