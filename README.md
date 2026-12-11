@@ -32,7 +32,7 @@ Se publica conectando este repo en Cloudflare con Workers Builds, sin workflow d
 
 - Comando de build: `bun run build`
 - Comando de deploy: `bunx wrangler deploy`
-- Configuración: `wrangler.jsonc` (solo archivos estáticos de `build/`, con `404.html`).
+- Configuración: `wrangler.jsonc` (solo archivos estáticos de `build/`, con `404.html`, y el dominio `myria.ninidev20.dev`).
 
 Fusionar a `main` publica, una vez que el repo esté conectado.
 
