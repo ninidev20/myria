@@ -13,6 +13,7 @@ Sitio estático hecho con SvelteKit (Svelte 5 + TypeScript), CSS nativo y sin de
 - Sin cookies, sin rastreadores y sin fuentes externas: usa las fuentes del sistema.
 - Respeta `prefers-reduced-motion` (las islas dejan de flotar).
 - La portada usa la ilustración de `static/portada/` (AVIF y WebP) y, en «Conceptos de mundos», el arte de tres mundos de ejemplo.
+- Se puede instalar como app (PWA): `static/manifest.webmanifest` y el service worker de `src/service-worker/` guardan el sitio para abrirlo sin conexión. El service worker solo guarda archivos del propio sitio; Mis mundos sigue en IndexedDB y no pasa por él.
 
 ### Desarrollo
 
@@ -46,6 +47,7 @@ src/
   lib/Logo.svelte      ícono de la barra
   lib/LogoAnimado.svelte  logo de la portada, con los pétalos que se abren
   lib/marca/piezas.ts  piezas del logo (generado por herramientas/logos.mjs)
+  service-worker/      caché para instalar y abrir sin conexión
   routes/+page.svelte  la landing
   routes/404/          página de error
 static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
@@ -57,7 +59,7 @@ cloudflare.config.ts   configuración de Cloudflare (CLI cf)
 
 - La ilustración de la portada (`static/portada/`) fue generada con IA por Ricardo (NiniDev20). La imagen para compartir (`static/compartir.jpg`) usa esa ilustración con el logo encima.
 - Las ilustraciones de los mundos de ejemplo (`static/arte/mundos/`) son arte conceptual generado con IA, que Ricardo (NiniDev20) aportó con la propuesta de portada. No son capturas de Myria: se muestran como «Conceptos de mundos» o con la etiqueta «Ejemplo».
-- El logo (una puerta en arco rodeada de pétalos de colores) fue generado con IA por Ricardo (NiniDev20) y vectorizado a mano. Sus versiones en `static/marca/`, el ícono (`static/favicon.svg`, `static/apple-touch-icon.png`) y las piezas que usa la página salen de `herramientas/logos.mjs`.
+- El logo (una puerta en arco rodeada de pétalos de colores) fue generado con IA por Ricardo (NiniDev20) y vectorizado a mano. Sus versiones en `static/marca/`, el ícono (`static/favicon.svg`, `static/apple-touch-icon.png`, `static/iconos/`) y las piezas que usa la página salen de `herramientas/logos.mjs`.
 
 ## Licencia
 
