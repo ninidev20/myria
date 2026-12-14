@@ -94,6 +94,7 @@
 			<li><a href="#vision">Visión</a></li>
 			<li><a href="#principios">Principios</a></li>
 			<li><a href="#ruta">Hoja de ruta</a></li>
+			<li><a href="/explorar">Vista previa</a></li>
 		</ul>
 		<a class="boton boton-chico" href={REPO} rel="noopener">GitHub</a>
 	</nav>
@@ -132,6 +133,7 @@
 				</p>
 				<div class="acciones">
 					<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
+					<a class="boton boton-sec" href="/explorar">Mira la vista previa</a>
 					<a class="boton boton-sec" href="#ruta">Ver la hoja de ruta</a>
 				</div>
 				<p class="aviso">

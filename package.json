@@ -18,12 +18,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test",
     "deploy": "bun run build && cf deploy build"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/bun": "^1.4.5",
     "cf": "^1.0.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
