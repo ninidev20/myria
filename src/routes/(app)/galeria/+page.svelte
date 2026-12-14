@@ -48,7 +48,7 @@
 						<h2>{obra.nombre}</h2>
 						<p class="credito">Sin autor (ejemplo)</p>
 						<button type="button" class="boton primario chico" onclick={() => verObra(obra)}>
-							Ver obra<span class="sr-only">: {obra.nombre}</span>
+							Ver obra<span class="sr-only"> «{obra.nombre}»</span>
 						</button>
 					</div>
 				</article>
