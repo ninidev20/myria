@@ -178,6 +178,10 @@
 
 .app .ejemplo {
 	display: inline-block;
+	/* Dentro de un contenedor flex o grid no se estira a todo el ancho. */
+	justify-self: start;
+	align-self: start;
+	width: fit-content;
 	padding: 0.1rem 0.55rem;
 	border-radius: 6px;
 	background: var(--coral);
