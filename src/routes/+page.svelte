@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Logo from '#lib/Logo.svelte';
 	import LogoAnimado from '#lib/LogoAnimado.svelte';
+	import { GENEROS, MUNDOS_DE_EJEMPLO } from '#lib/catalogo/ejemplos.ts';
+	import { arteDe } from '#lib/catalogo/arte.ts';
 
 	const REPO = 'https://github.com/ninidev20/myria';
 	const SITIO = 'https://myria.ninidev20.dev/';
@@ -8,6 +10,29 @@
 		'Logo de Myria, una puerta en arco rodeada de pétalos de colores, sobre una ilustración de islas flotantes hechas de bloques al atardecer, con el lema Infinitos mundos. Infinitas posibilidades.';
 	const NINIDEV20 = 'https://ninidev20.dev';
 	const DISCORD = 'https://discord.gg/rSGZqsykDk';
+
+	// Tres mundos de ejemplo como «Conceptos de mundos»: el nombre y el género salen del catálogo de
+	// ejemplo; el lema corto y el texto alternativo son de la propuesta de portada de Arais.
+	const conceptos = [
+		{
+			id: 'circuito-celeste',
+			lema: 'De isla en isla, a toda velocidad.',
+			alt: 'Un kart recorre una pista suspendida entre nubes.'
+		},
+		{
+			id: 'ruinas-de-cobalto',
+			lema: 'Arcos antiguos y una puerta que nadie ha abierto.',
+			alt: 'Una puerta luminosa bajo arcos cubiertos de enredaderas.'
+		},
+		{
+			id: 'puerto-boreal',
+			lema: 'Un muelle a medio hacer, listo para que lo termines.',
+			alt: 'Un velero junto a un muelle iluminado entre acantilados de hielo.'
+		}
+	].map((c) => {
+		const mundo = MUNDOS_DE_EJEMPLO.find((m) => m.id === c.id)!;
+		return { ...c, nombre: mundo.nombre, genero: GENEROS[mundo.categoria], arte: arteDe(c.id)! };
+	});
 
 	const generos = [
 		{ titulo: 'Carreras', texto: 'Pistas, vueltas y atajos que alguien construyó bloque a bloque.', color: 'coral' },
@@ -82,205 +107,258 @@
 	<meta name="twitter:image:alt" content={ALT_COMPARTIR} />
 </svelte:head>
 
-<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="landing">
+	<a class="saltar" href="#contenido">Saltar al contenido</a>
 
-<header class="barra">
-	<nav class="contenedor barra-interna" aria-label="Principal">
-		<a class="marca" href="/" aria-label="Myria, inicio">
-			<Logo />
-			<span>Myria</span>
-		</a>
-		<ul class="enlaces">
-			<li><a href="#vision">Visión</a></li>
-			<li><a href="#principios">Principios</a></li>
-			<li><a href="#ruta">Hoja de ruta</a></li>
-			<li><a href="/explorar">Vista previa</a></li>
-		</ul>
-		<a class="boton boton-chico" href={REPO} rel="noopener">GitHub</a>
-	</nav>
-</header>
+	<header class="barra">
+		<nav class="contenedor barra-interna" aria-label="Principal">
+			<a class="marca" href="/" aria-label="Myria, inicio">
+				<Logo size={32} />
+				<span>Myria</span>
+			</a>
+			<ul class="enlaces">
+				<li><a href="#mundos">Mundos</a></li>
+				<li><a href="#vision">Visión</a></li>
+				<li><a href="#ruta">Hoja de ruta</a></li>
+			</ul>
+			<a class="boton boton-barra" href="/explorar">Vista previa</a>
+		</nav>
+	</header>
 
-<main id="contenido">
-	<section class="hero" aria-labelledby="titulo">
-		<picture class="hero-fondo">
-			<source
-				type="image/avif"
-				srcset="/portada/myria-640.avif 640w, /portada/myria-1024.avif 1024w, /portada/myria-1672.avif 1672w"
-				sizes="100vw"
-			/>
-			<img
-				src="/portada/myria-1024.webp"
-				srcset="/portada/myria-640.webp 640w, /portada/myria-1024.webp 1024w, /portada/myria-1672.webp 1672w"
-				sizes="100vw"
-				width="1672"
-				height="941"
-				alt="Tres islas flotantes hechas de bloques sobre un mar de nubes al atardecer: una con una pista de carreras, otra con un faro y una casa, y otra con un templo de columnas, unidas por puentes y con cascadas."
-				fetchpriority="high"
-			/>
-		</picture>
-		<div class="contenedor hero-interno">
-			<div class="hero-texto">
-				<div class="hero-logo"><LogoAnimado /></div>
-				<p class="etiqueta">Proyecto open source de NiniDev20 · en construcción</p>
-				<h1 id="titulo">
-					Myria
-					<span class="lema">Infinitos mundos. Infinitas posibilidades.</span>
-				</h1>
+	<main id="contenido">
+		<section class="hero" aria-labelledby="titulo">
+			<picture class="hero-fondo">
+				<source
+					type="image/avif"
+					srcset="/portada/myria-640.avif 640w, /portada/myria-1024.avif 1024w, /portada/myria-1672.avif 1672w"
+					sizes="100vw"
+				/>
+				<img
+					src="/portada/myria-1024.webp"
+					srcset="/portada/myria-640.webp 640w, /portada/myria-1024.webp 1024w, /portada/myria-1672.webp 1672w"
+					sizes="100vw"
+					width="1672"
+					height="941"
+					alt="Tres islas flotantes hechas de bloques sobre un mar de nubes al atardecer: una con una pista de carreras, otra con un faro y una casa, y otra con un templo de columnas, unidas por puentes y con cascadas."
+					fetchpriority="high"
+				/>
+			</picture>
+			<div class="contenedor hero-interno">
+				<div class="hero-logo"><LogoAnimado ancho={84} hueco="#0b1422" /></div>
+				<p class="etiqueta">Un proyecto abierto de NiniDev20</p>
+				<h1 id="titulo">Infinitos mundos.<br /> Infinitas posibilidades.</h1>
 				<p class="intro">
-					Una plataforma libre para crear y jugar mundos en el navegador. Cada mundo puede tener sus
-					propias reglas: una carrera, una aventura, una ciudad entera o algo que nadie ha inventado
-					todavía.
+					Carreras entre nubes, ruinas por descubrir y mundos que tú creas. Una plataforma de código
+					abierto para crear y jugar en tu navegador.
 				</p>
 				<div class="acciones">
-					<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
-					<a class="boton boton-sec" href="/explorar">Mira la vista previa</a>
-					<a class="boton boton-sec" href="#ruta">Ver la hoja de ruta</a>
+					<a class="boton" href="/explorar">Abrir vista previa</a>
+					<a class="boton boton-sec" href={REPO} rel="noopener">Ver en GitHub</a>
 				</div>
-				<p class="aviso">
-					Myria todavía no se puede jugar. Estamos diseñando y probando las piezas; aquí contamos hacia
-					dónde vamos.
+				<p class="estado">
+					En construcción · Puedes recorrer la interfaz, pero Myria todavía no se puede jugar.
 				</p>
 			</div>
-		</div>
-	</section>
+		</section>
 
-	<section id="vision" class="seccion contenedor" aria-labelledby="vision-titulo">
-		<p class="etiqueta">Visión</p>
-		<h2 id="vision-titulo">Un mundo, cualquier juego</h2>
-		<p class="subtitulo">
-			Los bloques son el material, no el límite. Tendrán cualquier forma y tamaño, y cada mundo podrá
-			cambiar por completo cómo se juega.
-		</p>
-		<ul class="rejilla generos">
-			{#each generos as g (g.titulo)}
-				<li class="tarjeta" data-color={g.color}>
-					<h3>{g.titulo}</h3>
-					<p>{g.texto}</p>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<section class="seccion contenedor" aria-labelledby="quien-titulo">
-		<p class="etiqueta">Para quién</p>
-		<h2 id="quien-titulo">Para quien juega y para quien crea</h2>
-		<div class="dos">
-			<article class="tarjeta grande">
-				<h3>Si juegas</h3>
-				<ul class="lista">
-					<li>Entras con un enlace, sin crear cuenta.</li>
-					<li>Juegas solo y sin internet, o con amigos de navegador a navegador.</li>
-					<li>Descubres experiencias que hizo la comunidad.</li>
-				</ul>
-			</article>
-			<article class="tarjeta grande">
-				<h3>Si creas</h3>
-				<ul class="lista">
-					<li>Construyes dentro del mismo juego, sin instalar nada.</li>
-					<li>Programas mods abiertos que corren aislados en el navegador.</li>
-					<li>
-						Queremos que quien use solo la API pública pueda elegir la licencia de sus mods (la
-						redacción legal está pendiente).
-					</li>
-				</ul>
-			</article>
-		</div>
-	</section>
-
-	<section id="principios" class="seccion contenedor" aria-labelledby="principios-titulo">
-		<p class="etiqueta">Principios</p>
-		<h2 id="principios-titulo">Lo que no se negocia</h2>
-		<ul class="rejilla principios">
-			{#each principios as p (p.titulo)}
-				<li class="tarjeta">
-					<h3>{p.titulo}</h3>
-					<p>{p.texto}</p>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<section class="seccion contenedor" aria-labelledby="privacidad-titulo">
-		<div class="privacidad tarjeta grande">
-			<div>
-				<p class="etiqueta">Privacidad</p>
-				<h2 id="privacidad-titulo">Lo que mediremos, y lo que no</h2>
+		<section id="mundos" class="seccion contenedor" aria-labelledby="mundos-titulo">
+			<div class="fila">
+				<div>
+					<p class="etiqueta">Conceptos de mundos</p>
+					<h2 id="mundos-titulo">Un mundo, cualquier juego</h2>
+					<p class="subtitulo">
+						Tres ideas de lo que se podría construir en Myria. Son ilustraciones, no capturas del juego.
+					</p>
+				</div>
+				<a class="ver" href="/explorar">Ver el catálogo de ejemplo <span aria-hidden="true">→</span></a>
 			</div>
-			<dl class="datos">
+			<ul class="conceptos">
+				{#each conceptos as c (c.id)}
+					<li class="concepto">
+						<img
+							src={c.arte.src}
+							width={c.arte.ancho}
+							height={c.arte.alto}
+							alt={c.alt}
+							loading="lazy"
+							decoding="async"
+						/>
+						<div class="concepto-texto">
+							<span class="genero">{c.genero}</span>
+							<h3>{c.nombre}</h3>
+							<p>{c.lema}</p>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section id="principios" class="seccion contenedor borde-arriba" aria-labelledby="principios-titulo">
+			<p class="etiqueta">Principios</p>
+			<h2 id="principios-titulo">Lo que no se negocia</h2>
+			<ol class="principios">
+				{#each principios as p, i (p.titulo)}
+					<li class="caja">
+						<span class="numero" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+						<h3>{p.titulo}</h3>
+						<p>{p.texto}</p>
+					</li>
+				{/each}
+			</ol>
+		</section>
+
+		<section id="vision" class="seccion contenedor borde-arriba" aria-labelledby="vision-titulo">
+			<p class="etiqueta">Visión</p>
+			<h2 id="vision-titulo">Los bloques son el material, no el límite</h2>
+			<p class="subtitulo">
+				Tendrán cualquier forma y tamaño, y cada mundo podrá cambiar por completo cómo se juega.
+			</p>
+			<ul class="generos">
+				{#each generos as g (g.titulo)}
+					<li class="caja" data-color={g.color}>
+						<h3>{g.titulo}</h3>
+						<p>{g.texto}</p>
+					</li>
+				{/each}
+			</ul>
+			<div class="dos">
+				<article class="caja grande">
+					<h3>Si juegas</h3>
+					<ul class="lista">
+						<li>Entras con un enlace, sin crear cuenta.</li>
+						<li>Juegas solo y sin internet, o con amigos de navegador a navegador.</li>
+						<li>Descubres experiencias que hizo la comunidad.</li>
+					</ul>
+				</article>
+				<article class="caja grande">
+					<h3>Si creas</h3>
+					<ul class="lista">
+						<li>Construyes dentro del mismo juego, sin instalar nada.</li>
+						<li>Programas mods abiertos que corren aislados en el navegador.</li>
+						<li>
+							Queremos que quien use solo la API pública pueda elegir la licencia de sus mods (la
+							redacción legal está pendiente).
+						</li>
+					</ul>
+				</article>
+			</div>
+		</section>
+
+		<section id="privacidad" class="seccion contenedor" aria-labelledby="privacidad-titulo">
+			<div class="privacidad caja grande">
 				<div>
-					<dt>Contador de jugadores</dt>
-					<dd>
-						Un número anónimo de cuántas personas juegan ahora. Viene activado, no te identifica ni
-						dice qué juegas, y puedes apagarlo.
-					</dd>
+					<p class="etiqueta">Privacidad</p>
+					<h2 id="privacidad-titulo">Lo que mediremos, y lo que no</h2>
 				</div>
-				<div>
-					<dt>Telemetría para mejorar Myria</dt>
-					<dd>Apagada por defecto. Solo se activa si tú decides activarla.</dd>
-				</div>
-				<div>
-					<dt>Modo offline</dt>
-					<dd>No envía nada ni depende de ningún servicio.</dd>
-				</div>
-				<div>
-					<dt>El juego primero</dt>
-					<dd>Si las métricas fallan, el juego sigue igual. Nunca lo frenan.</dd>
-				</div>
-			</dl>
-			<p class="nota">Esta página no usa cookies, rastreadores ni fuentes externas.</p>
+				<dl class="datos">
+					<div>
+						<dt>Contador de jugadores</dt>
+						<dd>
+							Un número anónimo de cuántas personas juegan ahora. Viene activado, no te identifica ni
+							dice qué juegas, y puedes apagarlo.
+						</dd>
+					</div>
+					<div>
+						<dt>Telemetría para mejorar Myria</dt>
+						<dd>Apagada por defecto. Solo se activa si tú decides activarla.</dd>
+					</div>
+					<div>
+						<dt>Modo offline</dt>
+						<dd>No envía nada ni depende de ningún servicio.</dd>
+					</div>
+					<div>
+						<dt>El juego primero</dt>
+						<dd>Si las métricas fallan, el juego sigue igual. Nunca lo frenan.</dd>
+					</div>
+				</dl>
+				<p class="nota">Esta página no usa cookies, rastreadores ni fuentes externas.</p>
+			</div>
+		</section>
+
+		<section class="seccion contenedor" aria-labelledby="sostiene-titulo">
+			<p class="etiqueta">Cómo se sostiene</p>
+			<h2 id="sostiene-titulo">Lo esencial, libre y gratis</h2>
+			<p class="subtitulo">
+				La idea es cobrar solo por servicios opcionales, como mantener tu mundo encendido las 24 horas
+				en servidores de Myria. Nada esencial queda detrás de un pago, y siempre podrás alojarlo tú.
+			</p>
+		</section>
+
+		<section id="ruta" class="seccion contenedor borde-arriba" aria-labelledby="ruta-titulo">
+			<p class="etiqueta">Hoja de ruta</p>
+			<h2 id="ruta-titulo">Por dónde vamos</h2>
+			<p class="subtitulo">Plan tentativo: puede cambiar con lo que aprendamos en las pruebas.</p>
+			<ol class="ruta">
+				{#each ruta as paso, i (paso.titulo)}
+					<li class:actual={i === 0}>
+						<span class="etapa">{paso.etapa}</span>
+						<h3>{paso.titulo}</h3>
+						<p>{paso.texto}</p>
+					</li>
+				{/each}
+			</ol>
+		</section>
+
+		<section class="seccion contenedor cierre" aria-labelledby="cierre-titulo">
+			<h2 id="cierre-titulo">¿Te gusta la idea?</h2>
+			<p class="subtitulo">
+				Sigue el repositorio para ver cada avance, propón ideas en GitHub o pásate por el Discord de
+				NiniDev20.
+			</p>
+			<div class="acciones centro">
+				<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
+				<a class="boton boton-sec" href={DISCORD} rel="noopener">Únete al Discord</a>
+			</div>
+		</section>
+	</main>
+
+	<footer class="pie">
+		<div class="contenedor pie-interno">
+			<p>
+				Myria es un proyecto de <a href={NINIDEV20} rel="noopener">NiniDev20</a>.
+			</p>
+			<p>
+				<a href="{REPO}/issues" rel="noopener">Ver el progreso del proyecto</a> · Código bajo
+				<a href="{REPO}/blob/main/LICENSE" rel="noopener">AGPL-3.0-or-later</a> ·
+				<a href={REPO} rel="noopener">Código fuente</a>
+			</p>
 		</div>
-	</section>
-
-	<section class="seccion contenedor" aria-labelledby="sostiene-titulo">
-		<p class="etiqueta">Cómo se sostiene</p>
-		<h2 id="sostiene-titulo">Lo esencial, libre y gratis</h2>
-		<p class="subtitulo">
-			La idea es cobrar solo por servicios opcionales, como mantener tu mundo encendido las 24 horas
-			en servidores de Myria. Nada esencial queda detrás de un pago, y siempre podrás alojarlo tú.
-		</p>
-	</section>
-
-	<section id="ruta" class="seccion contenedor" aria-labelledby="ruta-titulo">
-		<p class="etiqueta">Hoja de ruta</p>
-		<h2 id="ruta-titulo">Por dónde vamos</h2>
-		<p class="subtitulo">Plan tentativo: puede cambiar con lo que aprendamos en las pruebas.</p>
-		<ol class="ruta">
-			{#each ruta as paso, i (paso.titulo)}
-				<li class:actual={i === 0}>
-					<span class="etapa">{paso.etapa}</span>
-					<h3>{paso.titulo}</h3>
-					<p>{paso.texto}</p>
-				</li>
-			{/each}
-		</ol>
-	</section>
-
-	<section class="seccion contenedor cierre" aria-labelledby="cierre-titulo">
-		<h2 id="cierre-titulo">¿Te gusta la idea?</h2>
-		<p class="subtitulo">
-			Sigue el repositorio para ver cada avance, propón ideas en GitHub o pásate por el Discord de
-			NiniDev20.
-		</p>
-		<div class="acciones centro">
-			<a class="boton" href={REPO} rel="noopener">Sigue el proyecto en GitHub</a>
-			<a class="boton boton-sec" href={DISCORD} rel="noopener">Únete al Discord</a>
-		</div>
-	</section>
-</main>
-
-<footer class="pie">
-	<div class="contenedor pie-interno">
-		<p>
-			Myria es un proyecto de <a href={NINIDEV20} rel="noopener">NiniDev20</a>.
-		</p>
-		<p>
-			Código bajo <a href="{REPO}/blob/main/LICENSE" rel="noopener">AGPL-3.0-or-later</a> ·
-			<a href={REPO} rel="noopener">Código fuente</a>
-		</p>
-	</div>
-</footer>
+	</footer>
+</div>
 
 <style>
+	/* Portada con la propuesta de Arais: azul noche, texto crema, mostaza para la acción principal,
+	   verde azulado de acento y coral solo en detalles. Misma paleta que la vista previa. */
+	.landing {
+		--noche: #0b1422;
+		--noche-2: #101c2b;
+		--panel: #122031;
+		--borde: #2a3b4d;
+		--crema: #faf5ef;
+		--texto: #e1ebf1;
+		--texto-2: #b8c7d3;
+		--mostaza: #f4b81c;
+		--mostaza-clara: #ffda76;
+		--verde: #1e7c6f;
+		--verde-claro: #5cc4b2;
+		--coral: #e9573f;
+		--ancho: 1240px;
+
+		min-height: 100dvh;
+		background: var(--noche);
+		color: var(--texto);
+	}
+
+	.landing :focus-visible {
+		outline: 3px solid var(--mostaza);
+		outline-offset: 4px;
+		border-radius: 6px;
+	}
+
+	.landing a {
+		color: var(--mostaza-clara);
+	}
+
 	.contenedor {
 		width: min(100% - 2.5rem, var(--ancho));
 		margin-inline: auto;
@@ -291,8 +369,8 @@
 		left: 1rem;
 		top: -4rem;
 		padding: 0.6rem 1rem;
-		background: var(--oro);
-		color: #1a1400;
+		background: var(--mostaza);
+		color: #111b24 !important;
 		border-radius: 10px;
 		font-weight: 700;
 		z-index: 10;
@@ -307,55 +385,47 @@
 		position: sticky;
 		top: 0;
 		z-index: 5;
-		background: color-mix(in srgb, var(--fondo) 82%, transparent);
+		background: rgb(11 20 34 / 0.92);
 		backdrop-filter: blur(12px);
-		border-bottom: 1px solid color-mix(in srgb, var(--borde) 60%, transparent);
+		border-bottom: 1px solid rgb(167 199 236 / 0.17);
 	}
 
 	.barra-interna {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		min-height: 4rem;
+		gap: 1.5rem;
+		min-height: 4.5rem;
 	}
 
 	.marca {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		color: var(--texto);
+		gap: 0.7rem;
+		margin-right: auto;
+		color: var(--crema) !important;
 		text-decoration: none;
-		font-weight: 800;
-		font-size: 1.2rem;
-		letter-spacing: 0.02em;
+		font-weight: 760;
+		font-size: 1.45rem;
+		letter-spacing: -0.04em;
 	}
 
 	.enlaces {
 		display: flex;
-		gap: 1.5rem;
-		margin: 0 0 0 auto;
+		gap: 1.6rem;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.enlaces a {
-		color: var(--texto-2);
+		color: #d4e1ec;
 		text-decoration: none;
-		font-weight: 600;
+		font-size: 0.9rem;
+		font-weight: 650;
 	}
 
 	.enlaces a:hover {
-		color: var(--texto);
-	}
-
-	@media (max-width: 720px) {
-		.enlaces {
-			display: none;
-		}
-
-		.barra-interna > .boton {
-			margin-left: auto;
-		}
+		color: var(--crema);
 	}
 
 	/* Botones */
@@ -363,59 +433,52 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 3rem;
-		padding: 0.7rem 1.4rem;
-		border-radius: 999px;
-		background: linear-gradient(135deg, var(--menta), var(--violeta));
-		color: #0c0b1d;
+		min-height: 3.2rem;
+		padding: 0 1.4rem;
+		border-radius: 12px;
+		background: var(--mostaza);
+		color: #111b24 !important;
 		font-weight: 800;
+		font-size: 0.95rem;
 		text-decoration: none;
 		text-align: center;
-		transition:
-			transform 0.15s ease,
-			box-shadow 0.15s ease;
-		box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--menta) 70%, transparent);
+		white-space: nowrap;
+		transition: background-color 0.15s ease;
 	}
 
 	.boton:hover {
-		transform: translateY(-2px);
+		background: #ffc93a;
 	}
 
 	.boton-sec {
-		background: transparent;
-		color: var(--texto);
-		border: 1.5px solid var(--borde);
-		box-shadow: none;
+		background: #172a39;
+		color: var(--crema) !important;
+		border: 1px solid #536575;
 	}
 
 	.boton-sec:hover {
-		border-color: var(--violeta);
+		background: #1f3648;
 	}
 
-	.boton-chico {
-		min-height: 2.5rem;
-		padding: 0.4rem 1.1rem;
-		font-size: 0.95rem;
+	.boton-barra {
+		min-height: 2.8rem;
+		padding-inline: 1rem;
+		font-size: 0.9rem;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.boton {
 			transition: none;
 		}
-
-		.boton:hover {
-			transform: none;
-		}
 	}
 
-	/* Hero: ilustración de fondo a todo el ancho, texto sobre un degradado oscuro. */
+	/* Hero: la ilustración llena el fondo y el texto va sobre un degradado del lado izquierdo. */
 	.hero {
 		position: relative;
 		isolation: isolate;
 		display: grid;
 		align-items: center;
-		min-height: clamp(560px, 86vh, 820px);
-		padding-block: clamp(2.5rem, 7vw, 6rem);
+		min-height: clamp(560px, 78vh, 720px);
 		overflow: hidden;
 	}
 
@@ -426,10 +489,11 @@
 	}
 
 	.hero-fondo img {
+		display: block;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: 62% center;
+		object-position: 66% 48%;
 	}
 
 	.hero-fondo::after {
@@ -437,226 +501,267 @@
 		position: absolute;
 		inset: 0;
 		background:
-			linear-gradient(to bottom, transparent 65%, var(--fondo)),
+			linear-gradient(0deg, var(--noche) 0%, transparent 36%),
 			linear-gradient(
 				90deg,
-				rgb(12 11 29 / 0.92) 0%,
-				rgb(12 11 29 / 0.8) 32%,
-				rgb(12 11 29 / 0.25) 60%,
-				transparent 80%
+				var(--noche) 1%,
+				rgb(11 20 34 / 0.94) 30%,
+				rgb(11 20 34 / 0.55) 52%,
+				transparent 76%
 			);
 	}
 
 	.hero-interno {
-		position: relative;
-	}
-
-	.hero-texto {
-		max-width: 36rem;
-		text-shadow: 0 2px 18px rgb(12 11 29 / 0.6);
+		padding-block: 3rem 4rem;
 	}
 
 	.hero-logo {
-		width: clamp(96px, 12vw, 132px);
-		margin-bottom: 1.25rem;
-		filter: drop-shadow(0 6px 24px rgb(12 11 29 / 0.55));
+		width: 84px;
+		margin-bottom: 1.1rem;
 	}
 
 	.hero-logo :global(svg) {
+		display: block;
 		width: 100%;
 		height: auto;
 	}
 
 	.etiqueta {
-		color: var(--menta);
-		font-weight: 700;
-		font-size: 0.85rem;
-		letter-spacing: 0.08em;
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		margin-bottom: 0.8rem;
+		color: var(--mostaza-clara);
+		font-size: 0.78rem;
+		font-weight: 790;
+		letter-spacing: 0.13em;
 		text-transform: uppercase;
-		margin-bottom: 0.75rem;
+	}
+
+	.etiqueta::before {
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--coral);
 	}
 
 	h1 {
-		font-size: clamp(3.2rem, 11vw, 6.5rem);
-		font-weight: 900;
-		letter-spacing: -0.03em;
-		background: linear-gradient(120deg, var(--texto) 30%, var(--violeta) 70%, var(--menta));
-		-webkit-background-clip: text;
-		background-clip: text;
-		color: transparent;
-	}
-
-	.lema {
-		display: block;
-		margin-top: 0.6rem;
-		font-size: clamp(1.25rem, 3.6vw, 1.9rem);
-		font-weight: 700;
-		letter-spacing: -0.01em;
-		color: var(--texto);
-		-webkit-text-fill-color: var(--texto);
+		max-width: 52rem;
+		color: var(--crema);
+		font-size: clamp(2.6rem, 5.15vw, 4.6rem);
+		font-weight: 820;
+		line-height: 1;
+		letter-spacing: -0.055em;
 	}
 
 	.intro {
-		margin-top: 1.25rem;
-		font-size: clamp(1.05rem, 2.2vw, 1.2rem);
-		color: var(--texto-2);
-		max-width: 38rem;
+		max-width: 51ch;
+		margin: 1.25rem 0 1.5rem;
+		color: var(--texto);
+		font-size: 1.12rem;
+		line-height: 1.52;
 	}
 
 	.acciones {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem;
-		margin-top: 1.75rem;
+		gap: 0.7rem;
 	}
 
 	.acciones.centro {
 		justify-content: center;
+		margin-top: 1.75rem;
 	}
 
-	.aviso {
-		margin-top: 1.25rem;
-		font-size: 0.92rem;
-		color: var(--texto-3);
-		border-left: 3px solid var(--oro);
-		padding-left: 0.8rem;
-		max-width: 36rem;
-	}
-
-	@media (max-width: 900px) {
-		.hero {
-			min-height: 0;
-			padding-block: 0 clamp(2rem, 6vw, 3rem);
-			align-items: start;
-		}
-
-		.hero-fondo {
-			position: relative;
-			z-index: 0;
-			aspect-ratio: 16 / 10;
-			margin-bottom: -2.5rem;
-		}
-
-		.hero-fondo::after {
-			background: linear-gradient(to bottom, transparent 55%, var(--fondo));
-		}
-
-		.hero-fondo img {
-			object-position: center;
-		}
-
-		.hero-texto {
-			max-width: none;
-		}
-	}
-
-	@media (max-width: 480px) {
-		.acciones .boton {
-			width: 100%;
-		}
+	.estado {
+		margin-top: 1.1rem;
+		color: var(--texto-2);
+		font-size: 0.85rem;
 	}
 
 	/* Secciones */
 	.seccion {
-		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		padding-block: clamp(2.5rem, 5vw, 3.75rem);
+	}
+
+	.borde-arriba {
+		border-top: 1px solid var(--borde);
 	}
 
 	h2 {
-		font-size: clamp(1.8rem, 5vw, 2.7rem);
-		font-weight: 850;
-		letter-spacing: -0.02em;
+		color: var(--crema);
+		font-size: clamp(1.8rem, 4vw, 2.75rem);
+		font-weight: 800;
+		line-height: 1.08;
+		letter-spacing: -0.045em;
 	}
 
 	.subtitulo {
-		margin-top: 0.9rem;
+		max-width: 46rem;
+		margin-top: 0.7rem;
 		color: var(--texto-2);
-		max-width: 44rem;
-		font-size: 1.08rem;
+		font-size: 1.05rem;
 	}
 
-	.rejilla {
+	.caja {
+		border: 1px solid var(--borde);
+		border-radius: 12px;
+		padding: 1rem 1.1rem 1.15rem;
+	}
+
+	.caja h3 {
+		color: var(--crema);
+		font-size: 1.05rem;
+		margin-bottom: 0.35rem;
+	}
+
+	.caja p,
+	.lista {
+		color: var(--texto-2);
+		font-size: 0.92rem;
+		line-height: 1.45;
+	}
+
+	/* Conceptos de mundos */
+	.fila {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		gap: 1.5rem;
+		margin-bottom: 1.4rem;
+	}
+
+	.ver {
+		font-size: 0.9rem;
+		font-weight: 750;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.ver:hover {
+		text-decoration: underline;
+	}
+
+	.conceptos,
+	.principios,
+	.generos {
 		display: grid;
-		gap: 1rem;
-		margin: 2rem 0 0;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.9rem;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.generos {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-	}
-
-	.principios {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-	}
-
-	.tarjeta {
-		background: linear-gradient(180deg, var(--panel), var(--fondo-2));
+	.concepto {
+		overflow: hidden;
 		border: 1px solid var(--borde);
-		border-radius: var(--radio);
-		padding: 1.4rem;
+		border-radius: 16px;
+		background: var(--panel);
 	}
 
-	.tarjeta h3 {
-		font-size: 1.2rem;
-		margin-bottom: 0.45rem;
+	.concepto img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 16 / 8.5;
+		object-fit: cover;
 	}
 
-	.tarjeta p,
-	.lista {
+	.concepto-texto {
+		padding: 0.95rem 1.05rem 1.2rem;
+	}
+
+	.genero {
+		display: inline-block;
+		padding: 0.25rem 0.45rem;
+		border-radius: 6px;
+		background: #1e524c;
+		color: #bfe9d9;
+		font-size: 0.7rem;
+		font-weight: 760;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.concepto h3 {
+		margin: 0.5rem 0 0.25rem;
+		color: var(--crema);
+		font-size: 1.35rem;
+		letter-spacing: -0.03em;
+	}
+
+	.concepto p {
 		color: var(--texto-2);
+		font-size: 0.9rem;
+		line-height: 1.35;
 	}
 
-	.tarjeta[data-color] {
-		border-top: 4px solid var(--c);
+	/* Principios */
+	.principios {
+		margin-top: 1.25rem;
 	}
 
-	.tarjeta[data-color='coral'] {
+	.numero {
+		display: block;
+		margin-bottom: 0.6rem;
+		color: var(--mostaza-clara);
+		font-size: 0.75rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Visión */
+	.generos {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		margin-top: 1.5rem;
+	}
+
+	.generos .caja {
+		border-top: 3px solid var(--c);
+	}
+
+	.caja[data-color='coral'] {
 		--c: var(--coral);
 	}
-	.tarjeta[data-color='menta'] {
-		--c: var(--menta);
+	.caja[data-color='menta'] {
+		--c: var(--verde-claro);
 	}
-	.tarjeta[data-color='violeta'] {
-		--c: var(--violeta);
+	.caja[data-color='violeta'] {
+		--c: #7fa6d6;
 	}
-	.tarjeta[data-color='oro'] {
-		--c: var(--oro);
-	}
-
-	.tarjeta[data-color] h3 {
-		color: var(--c);
-	}
-
-	.grande {
-		padding: clamp(1.4rem, 4vw, 2.2rem);
+	.caja[data-color='oro'] {
+		--c: var(--mostaza);
 	}
 
 	.dos {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-		gap: 1rem;
-		margin-top: 2rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem;
+		margin-top: 0.9rem;
+	}
+
+	.grande {
+		padding: clamp(1.2rem, 3vw, 1.75rem);
 	}
 
 	.lista {
-		margin: 0.5rem 0 0;
-		padding-left: 1.2rem;
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.45rem;
+		margin: 0.4rem 0 0;
+		padding-left: 1.2rem;
 	}
 
 	.lista li::marker {
-		color: var(--menta);
+		color: var(--verde-claro);
 	}
 
 	/* Privacidad */
 	.privacidad {
 		display: grid;
 		gap: 1.5rem;
-		background:
-			radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--violeta) 18%, transparent), transparent 55%),
-			linear-gradient(180deg, var(--panel), var(--fondo-2));
+		background: linear-gradient(180deg, var(--panel), var(--noche-2));
 	}
 
 	.datos {
@@ -667,40 +772,39 @@
 	}
 
 	dt {
-		font-weight: 800;
-		color: var(--oro);
+		color: var(--mostaza-clara);
+		font-weight: 750;
 	}
 
 	dd {
 		margin: 0.3rem 0 0;
 		color: var(--texto-2);
+		font-size: 0.95rem;
 	}
 
 	.nota {
-		font-size: 0.92rem;
-		color: var(--texto-3);
+		color: var(--texto-2);
+		font-size: 0.88rem;
 	}
 
 	/* Hoja de ruta */
 	.ruta {
-		margin: 2rem 0 0;
+		display: grid;
+		margin: 1.75rem 0 0;
 		padding: 0;
 		list-style: none;
-		display: grid;
-		gap: 0;
-		counter-reset: paso;
 	}
 
 	.ruta li {
 		position: relative;
-		padding: 0 0 1.75rem 2.25rem;
-		border-left: 2px solid var(--borde);
 		margin-left: 0.6rem;
+		padding: 0 0 1.6rem 2.1rem;
+		border-left: 2px solid var(--borde);
 	}
 
 	.ruta li:last-child {
-		border-left-color: transparent;
 		padding-bottom: 0;
+		border-left-color: transparent;
 	}
 
 	.ruta li::before {
@@ -712,32 +816,32 @@
 		height: 1.1rem;
 		border-radius: 4px;
 		transform: rotate(45deg);
-		background: var(--fondo);
-		border: 2px solid var(--violeta);
+		background: var(--noche);
+		border: 2px solid var(--verde-claro);
 	}
 
 	.ruta li.actual::before {
-		background: var(--menta);
-		border-color: var(--menta);
-		box-shadow: 0 0 0 6px color-mix(in srgb, var(--menta) 20%, transparent);
+		background: var(--mostaza);
+		border-color: var(--mostaza);
+		box-shadow: 0 0 0 6px rgb(244 184 28 / 0.18);
 	}
 
 	.etapa {
-		display: inline-block;
-		font-size: 0.78rem;
+		color: var(--texto-2);
+		font-size: 0.75rem;
 		font-weight: 800;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--texto-3);
 	}
 
 	.actual .etapa {
-		color: var(--menta);
+		color: var(--mostaza-clara);
 	}
 
 	.ruta h3 {
-		font-size: 1.15rem;
-		margin: 0.15rem 0 0.25rem;
+		margin: 0.15rem 0 0.2rem;
+		color: var(--crema);
+		font-size: 1.1rem;
 	}
 
 	.ruta p {
@@ -755,11 +859,11 @@
 
 	/* Pie */
 	.pie {
+		padding-block: 1.6rem;
 		border-top: 1px solid var(--borde);
-		padding-block: 2rem;
-		margin-top: 2rem;
-		color: var(--texto-3);
-		font-size: 0.95rem;
+		background: var(--noche-2);
+		color: var(--texto-2);
+		font-size: 0.85rem;
 	}
 
 	.pie-interno {
@@ -767,5 +871,122 @@
 		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 0.5rem 1.5rem;
+	}
+
+	@media (max-width: 900px) {
+		.generos {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 800px) {
+		.hero-fondo::after {
+			background:
+				linear-gradient(0deg, var(--noche) 1%, transparent 40%),
+				linear-gradient(90deg, rgb(11 20 34 / 0.96) 12%, rgb(11 20 34 / 0.77) 60%, rgb(11 20 34 / 0.3));
+		}
+
+		.conceptos,
+		.principios {
+			gap: 0.6rem;
+		}
+
+		.concepto h3 {
+			font-size: 1.2rem;
+		}
+	}
+
+	/* Móvil: imagen arriba, texto debajo sobre el azul noche, tarjetas en una columna. */
+	@media (max-width: 640px) {
+		.contenedor {
+			width: calc(100% - 2.25rem);
+		}
+
+		.barra-interna {
+			min-height: 3.9rem;
+			gap: 0.75rem;
+		}
+
+		.enlaces {
+			display: none;
+		}
+
+		.marca {
+			font-size: 1.3rem;
+		}
+
+		.hero {
+			display: block;
+			min-height: 0;
+		}
+
+		.hero-fondo {
+			bottom: auto;
+			height: 285px;
+		}
+
+		.hero-fondo img {
+			object-position: 62% center;
+		}
+
+		.hero-fondo::after {
+			background: linear-gradient(0deg, var(--noche) 0%, rgb(11 20 34 / 0.04) 65%);
+		}
+
+		.hero-interno {
+			padding: 204px 0 1.75rem;
+		}
+
+		.hero-logo {
+			width: 60px;
+			margin-bottom: 0.75rem;
+		}
+
+		.etiqueta {
+			font-size: 0.66rem;
+		}
+
+		h1 {
+			font-size: clamp(2.2rem, 11.2vw, 3.25rem);
+			line-height: 1.02;
+		}
+
+		.intro {
+			margin: 0.8rem 0 1.05rem;
+			font-size: 1rem;
+		}
+
+		.boton {
+			min-height: 2.9rem;
+			padding-inline: 0.9rem;
+			font-size: 0.85rem;
+		}
+
+		.estado {
+			font-size: 0.78rem;
+			line-height: 1.35;
+		}
+
+		.fila {
+			display: block;
+		}
+
+		.ver {
+			display: inline-block;
+			margin-top: 0.8rem;
+			padding-block: 0.5rem;
+		}
+
+		.conceptos,
+		.principios,
+		.generos,
+		.dos {
+			grid-template-columns: 1fr;
+			gap: 0.75rem;
+		}
+
+		.concepto img {
+			aspect-ratio: 16 / 8;
+		}
 	}
 </style>

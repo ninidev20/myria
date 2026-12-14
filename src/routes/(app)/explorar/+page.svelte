@@ -3,6 +3,7 @@
 	import Icono from '#lib/app/Icono.svelte';
 	import { filtrar } from '#lib/catalogo/filtrar.ts';
 	import { GENEROS, MUNDOS_DE_EJEMPLO, type Genero } from '#lib/catalogo/ejemplos.ts';
+	import { arteDe } from '#lib/catalogo/arte.ts';
 
 	let texto = $state('');
 	let genero = $state<Genero | null>(null);
@@ -57,7 +58,15 @@
 
 	{#if destacado}
 		<article class="destacado">
-			<div class="fondo"><Escena semilla={destacado.id} tema={destacado.categoria} /></div>
+			<div class="fondo">
+				{#if arteDe(destacado.id)}
+					{@const arte = arteDe(destacado.id)!}
+					<!-- Arte conceptual decorativo: el nombre y la etiqueta «Ejemplo» ya dicen qué es. -->
+					<img class="arte destacado-arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" fetchpriority="high" />
+				{:else}
+					<Escena semilla={destacado.id} tema={destacado.categoria} />
+				{/if}
+			</div>
 			<div class="info">
 				<span class="ejemplo">Ejemplo</span>
 				<h2>{destacado.nombre}</h2>
@@ -77,7 +86,14 @@
 			{#each resto as m (m.id)}
 				<li>
 					<article class="tarjeta">
-						<div class="fondo"><Escena semilla={m.id} tema={m.categoria} /></div>
+						<div class="fondo">
+							{#if arteDe(m.id)}
+								{@const arte = arteDe(m.id)!}
+								<img class="arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
+							{:else}
+								<Escena semilla={m.id} tema={m.categoria} />
+							{/if}
+						</div>
 						<span class="ejemplo esquina">Ejemplo</span>
 						<div class="pie-tarjeta">
 							<div class="titulos">
@@ -127,6 +143,18 @@
 	.fondo {
 		position: absolute;
 		inset: 0;
+	}
+
+	.arte {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	/* Islas del Alba: el templo queda a la derecha y el texto encima del lado izquierdo. */
+	.destacado-arte {
+		object-position: 70% 45%;
 	}
 
 	.destacado .info {
