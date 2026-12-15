@@ -4,7 +4,16 @@
 
 Myria es una plataforma open source de [NiniDev20](https://ninidev20.dev) para crear y jugar mundos en el navegador: sin registro, funcionando offline, con amigos de navegador a navegador (P2P) y con mods abiertos que corren aislados.
 
-> Estado: en definición. Todavía no hay juego que probar; este repositorio arranca con la página de presentación (landing).
+> Estado: fase 0. Ya hay una primera isla jugable, **Isla Umbral**: desde Mis mundos abres un mundo, caminas en primera persona y pones o quitas bloques, y todo se guarda en tu navegador. El resto de la app (Explorar, Mods, Galería) sigue siendo vista previa con ejemplos.
+
+## Isla Umbral (primer paseo jugable)
+
+- `/jugar?mundo=<id>` abre un mundo de Mis mundos. Cada mundo nuevo empieza como Isla Umbral (una isla de unos 28 × 24 bloques con tres alturas, un camino con escalones que no obliga a saltar, un arco al fondo, un árbol curvo y una cascada).
+- Escritorio: WASD o flechas para caminar, clic para capturar el ratón y mirar, Espacio para saltar, 1–6 para el material, clic izquierdo quita y clic derecho pone. Esc suelta el ratón y abre la pausa.
+- Táctil: palanca a la izquierda para caminar, arrastrar sobre la vista para mirar, y botones de saltar, quitar y poner (todos de 44 px o más, sin taparse a 320, 360 y 390 px, en vertical y horizontal).
+- Los bloques se guardan solos en IndexedDB, junto al mundo, y viajan en el archivo `.myria` al exportar.
+- Las reglas (mundo de bloques, colisiones, caer y volver al inicio, poner y quitar, guardado) viven en el núcleo sin pantalla `paquetes/nucleo`, probado con `bun test`. El dibujo solo lee su estado.
+- El dibujo usa **three.js de forma provisional**, aislado en `src/lib/juego/escena.ts`: la comparación three.js / Babylon.js del ticket #6 todavía no se hizo y puede cambiarlo sin tocar el núcleo. El motor se descarga solo al abrir un mundo.
 
 ## La landing
 
@@ -25,7 +34,16 @@ bun run dev      # servidor local
 bun run check    # tipos y Svelte
 bun run build    # genera build/
 bun run preview  # sirve build/ en local
+bun test         # pruebas del núcleo y de la app
 ```
+
+Prueba en navegador de Isla Umbral (con `bun run preview` corriendo y un Chromium a mano):
+
+```bash
+CHROMIUM=/ruta/a/chrome bun run prueba:navegador
+```
+
+Revisa la pausa, poner y quitar, que lo construido siga al reabrir y los controles táctiles a 320/360/390 px; deja capturas en `capturas/`.
 
 ### Publicación (Cloudflare Workers Builds)
 
@@ -49,7 +67,13 @@ src/
   lib/marca/piezas.ts  piezas del logo (generado por herramientas/logos.mjs)
   service-worker/      caché para instalar y abrir sin conexión
   routes/+page.svelte  la landing
+  routes/(app)/        la app en vista previa: Explorar, Mods, Mis mundos y Galería
+  routes/jugar/        jugar un mundo (Isla Umbral): HUD y controles
+  lib/juego/           dibujo 3D (three.js, provisional), mallas por sector y controles
+  lib/mundos/          Mis mundos: formato .myria y guardado en IndexedDB
   routes/404/          página de error
+paquetes/nucleo/       núcleo sin pantalla (@myria/nucleo): bloques, terreno, física, puntería, partida y formato de bloques
+pruebas/               prueba en navegador de Isla Umbral
 static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
 herramientas/          scripts que generan los logos y la imagen para compartir
 cloudflare.config.ts   configuración de Cloudflare (CLI cf)
@@ -60,6 +84,8 @@ cloudflare.config.ts   configuración de Cloudflare (CLI cf)
 - La ilustración de la portada (`static/portada/`) fue generada con IA por Ricardo (NiniDev20). La imagen para compartir (`static/compartir.jpg`) usa esa ilustración con el logo encima.
 - Las ilustraciones de los mundos de ejemplo (`static/arte/mundos/`) son arte conceptual generado con IA, que Ricardo (NiniDev20) aportó con la propuesta de portada. No son capturas de Myria: se muestran como «Conceptos de mundos» o con la etiqueta «Ejemplo».
 - El logo (una puerta en arco rodeada de pétalos de colores) fue generado con IA por Ricardo (NiniDev20) y vectorizado a mano. Sus versiones en `static/marca/`, el ícono (`static/favicon.svg`, `static/apple-touch-icon.png`, `static/iconos/`) y las piezas que usa la página salen de `herramientas/logos.mjs`.
+
+- Isla Umbral (diseño de la isla, materiales, dirección de arte y referencia de la interfaz) sale del paquete de diseño que Arais preparó para Ricardo (NiniDev20). El juego no usa sus imágenes: la isla se dibuja en 3D a partir de esa referencia.
 
 ## Licencia
 

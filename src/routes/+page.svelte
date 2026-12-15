@@ -156,7 +156,8 @@
 					<a class="boton boton-sec" href={REPO} rel="noopener">Ver en GitHub</a>
 				</div>
 				<p class="estado">
-					En construcción · Puedes recorrer la interfaz, pero Myria todavía no se puede jugar.
+					En construcción · Ya puedes caminar y construir en la primera isla desde
+					<a href="/mundos">Mis mundos</a>; lo demás es vista previa.
 				</p>
 			</div>
 		</section>

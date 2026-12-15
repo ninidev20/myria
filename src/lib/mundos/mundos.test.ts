@@ -9,6 +9,7 @@ import {
 	ErrorDeArchivo
 } from './mundo';
 import { almacenEnMemoria } from './almacen';
+import { huella, Partida } from '@myria/nucleo';
 import { cuandoSeEdito } from './fechas';
 
 const AHORA = Date.UTC(2026, 11, 14, 15, 0, 0);
@@ -41,7 +42,7 @@ describe('archivo del mundo', () => {
 	test('exportar e importar da una copia propia con el crédito del original', () => {
 		const original = crearMundo('Taller de Arcilla', { ahora: AHORA, id: 'a1' });
 		const texto = aArchivo(original);
-		const copia = desdeArchivo(texto, { ahora: AHORA + 5000, id: 'b2' });
+		const { mundo: copia } = desdeArchivo(texto, { ahora: AHORA + 5000, id: 'b2' });
 		expect(copia.id).toBe('b2');
 		expect(copia.nombre).toBe('Taller de Arcilla');
 		expect(copia.creado).toBe(AHORA + 5000);
@@ -50,8 +51,8 @@ describe('archivo del mundo', () => {
 
 	test('la copia de una copia conserva el crédito del primer mundo', () => {
 		const a = crearMundo('Original', { ahora: AHORA, id: 'a1' });
-		const b = desdeArchivo(aArchivo(a), { ahora: AHORA, id: 'b2' });
-		const c = desdeArchivo(aArchivo(renombrarMundo(b, 'Mi versión', AHORA)), { ahora: AHORA, id: 'c3' });
+		const { mundo: b } = desdeArchivo(aArchivo(a), { ahora: AHORA, id: 'b2' });
+		const { mundo: c } = desdeArchivo(aArchivo(renombrarMundo(b, 'Mi versión', AHORA)), { ahora: AHORA, id: 'c3' });
 		expect(c.nombre).toBe('Mi versión');
 		expect(c.origen).toEqual({ nombre: 'Original' });
 	});
@@ -59,8 +60,31 @@ describe('archivo del mundo', () => {
 	test('el archivo dice qué es y qué versión de formato usa', () => {
 		const datos = JSON.parse(aArchivo(crearMundo('A', { ahora: AHORA, id: 'a1' })));
 		expect(datos.formato).toBe('myria.mundo');
-		expect(datos.version).toBe(0);
+		expect(datos.version).toBe(1);
+		expect(datos.plantilla).toBe('isla-umbral');
 		expect(datos.id).toBeUndefined();
+	});
+
+	test('los bloques viajan en el archivo y vuelven iguales (mismo hash)', () => {
+		const p = new Partida();
+		p.terreno.poner(20, 9, 4, 6);
+		const bloques = p.guardar();
+		const texto = aArchivo(crearMundo('Con torre', { ahora: AHORA, id: 'a1' }), bloques);
+		const abierto = desdeArchivo(texto, { ahora: AHORA, id: 'b2' });
+		expect(huella(abierto.bloques!)).toBe(huella(bloques));
+		expect(new Partida({ bloques: abierto.bloques }).terreno.leer(20, 9, 4)).toBe(6);
+	});
+
+	test('un archivo de la versión 0 se abre sin bloques (la isla recién hecha)', () => {
+		const texto = JSON.stringify({ formato: 'myria.mundo', version: 0, nombre: 'Viejo', creado: AHORA });
+		const abierto = desdeArchivo(texto, { ahora: AHORA, id: 'x' });
+		expect(abierto.mundo.nombre).toBe('Viejo');
+		expect(abierto.bloques).toBeUndefined();
+	});
+
+	test('rechaza bloques dañados', () => {
+		const texto = JSON.stringify({ formato: 'myria.mundo', version: 1, nombre: 'Roto', bloques: 'TVlUAQ==' });
+		expect(() => desdeArchivo(texto, { ahora: AHORA, id: 'x' })).toThrow(/dañados/);
 	});
 
 	test('rechaza un archivo que no es de Myria', () => {
@@ -97,6 +121,18 @@ describe('almacén', () => {
 		const lista = await almacen.listar();
 		expect(lista).toHaveLength(1);
 		expect(lista[0].nombre).toBe('Dos');
+	});
+
+	test('guarda los bloques de un mundo aparte y los borra con él', async () => {
+		const almacen = almacenEnMemoria();
+		const m = crearMundo('Isla', { ahora: AHORA, id: 'a' });
+		await almacen.guardar(m);
+		expect(await almacen.leerBloques('a')).toBeUndefined();
+		await almacen.guardarBloques(m, new Uint8Array([1, 2, 3]), AHORA + 50);
+		expect(await almacen.leerBloques('a')).toEqual(new Uint8Array([1, 2, 3]));
+		expect((await almacen.listar())[0].editado).toBe(AHORA + 50);
+		await almacen.borrar('a');
+		expect(await almacen.leerBloques('a')).toBeUndefined();
 	});
 });
 

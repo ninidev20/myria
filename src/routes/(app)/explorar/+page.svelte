@@ -45,7 +45,7 @@
 	</ul>
 
 	<p class="nota" id="nota-jugar">
-		Estos mundos son ejemplos para ver cómo se verá Explorar. Jugar se activa con la primera versión jugable.
+		Estos mundos son ejemplos para ver cómo se verá Explorar. Para jugar ya, abre un mundo desde Mis mundos.
 	</p>
 
 	<p class="sr-only" aria-live="polite">

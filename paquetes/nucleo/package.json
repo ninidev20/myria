@@ -1,0 +1,11 @@
+{
+	"name": "@myria/nucleo",
+	"version": "0.0.1",
+	"private": true,
+	"description": "Núcleo de Myria: mundo de bloques, física del jugador y reglas, sin pantalla.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	}
+}

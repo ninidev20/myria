@@ -1,11 +1,13 @@
 // Un mundo guardado en este dispositivo y su archivo `.myria`.
 //
-// Formato provisional (versión 0): solo guarda el nombre y el crédito, porque el juego todavía no
-// tiene bloques que guardar. El ticket #10 lo reemplaza por el formato real con bloques, reglas y
-// mods; un archivo de versión 0 se podrá seguir abriendo como un mundo vacío.
+// Versión 1: además del nombre y el crédito, la plantilla de la que sale el mundo (por ahora solo
+// Isla Umbral) y sus bloques, en base64. Un archivo de versión 0 (sin bloques) se abre como la
+// isla recién hecha. Las reglas y los mods llegan con el ticket #10 y los mods de la fase 0.
+import { aBase64, decodificar, desdeBase64, ErrorDeTerreno } from '@myria/nucleo';
 
 export const FORMATO = 'myria.mundo';
-export const VERSION = 0;
+export const VERSION = 1;
+export const PLANTILLA = 'isla-umbral';
 export const LARGO_MAXIMO = 60;
 
 /** De dónde viene una copia, para mostrar el crédito (ADR 0010). */
@@ -43,16 +45,23 @@ type Archivo = {
 	nombre: string;
 	creado: number;
 	origen?: Origen;
+	plantilla?: string;
+	/** Bloques del mundo (formato del núcleo), en base64. Sin ellos, la plantilla tal cual. */
+	bloques?: string;
 };
 
-export function aArchivo(mundo: MundoGuardado): string {
+export function aArchivo(mundo: MundoGuardado, bloques?: Uint8Array): string {
 	const archivo: Archivo = { formato: FORMATO, version: VERSION, nombre: mundo.nombre, creado: mundo.creado };
 	if (mundo.origen) archivo.origen = mundo.origen;
+	archivo.plantilla = PLANTILLA;
+	if (bloques) archivo.bloques = aBase64(bloques);
 	return JSON.stringify(archivo, null, 2) + '\n';
 }
 
+export type MundoAbierto = { mundo: MundoGuardado; bloques?: Uint8Array };
+
 /** Abrir un archivo siempre da una copia propia: id nuevo, y el crédito del primer mundo. */
-export function desdeArchivo(texto: string, { ahora, id }: Opciones): MundoGuardado {
+export function desdeArchivo(texto: string, { ahora, id }: Opciones): MundoAbierto {
 	let datos: unknown;
 	try {
 		datos = JSON.parse(texto);
@@ -73,8 +82,22 @@ export function desdeArchivo(texto: string, { ahora, id }: Opciones): MundoGuard
 	} catch {
 		throw new ErrorDeArchivo('Al mundo le falta el nombre.');
 	}
+	if (datos.plantilla !== undefined && datos.plantilla !== PLANTILLA) {
+		throw new ErrorDeArchivo('Ese mundo usa una plantilla que esta versión de Myria no conoce.');
+	}
+	let bloques: Uint8Array | undefined;
+	if (datos.bloques !== undefined) {
+		try {
+			if (typeof datos.bloques !== 'string') throw new ErrorDeTerreno();
+			bloques = desdeBase64(datos.bloques);
+			decodificar(bloques);
+		} catch {
+			throw new ErrorDeArchivo('Los bloques de ese mundo están dañados.');
+		}
+	}
 	const origen = leerOrigen(datos.origen) ?? { nombre };
-	return { id, nombre, creado: ahora, editado: ahora, origen };
+	const mundo: MundoGuardado = { id, nombre, creado: ahora, editado: ahora, origen };
+	return bloques ? { mundo, bloques } : { mundo };
 }
 
 function leerOrigen(valor: unknown): Origen | undefined {
