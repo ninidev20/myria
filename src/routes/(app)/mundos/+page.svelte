@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import Escena, { type Tema } from '#lib/app/Escena.svelte';
 	import Icono from '#lib/app/Icono.svelte';
 	import Portada from '#lib/app/Portada.svelte';
@@ -70,6 +71,17 @@
 		}
 	}
 
+	async function probarIsla() {
+		if (!almacen) return;
+		const mundo = crearMundo('Isla Umbral', { ahora: Date.now(), id: nuevoId() });
+		try {
+			await almacen.guardar(mundo);
+			await goto(`/jugar?mundo=${encodeURIComponent(mundo.id)}`);
+		} catch {
+			mensaje = 'No se pudo guardar. Revisa si el navegador tiene espacio o permite guardar datos.';
+		}
+	}
+
 	function abrirCrear() {
 		nombreNuevo = 'Mundo nuevo';
 		dialogoCrear?.showModal();
@@ -97,8 +109,15 @@
 		await guardar(mundo, `Ahora se llama «${mundo.nombre}».`);
 	}
 
-	function exportar(mundo: MundoGuardado) {
-		const archivo = new Blob([aArchivo(mundo)], { type: 'application/json' });
+	async function exportar(mundo: MundoGuardado) {
+		let bloques: Uint8Array | undefined;
+		try {
+			bloques = await almacen?.leerBloques(mundo.id);
+		} catch {
+			mensaje = `No se pudieron leer los bloques de «${mundo.nombre}».`;
+			return;
+		}
+		const archivo = new Blob([aArchivo(mundo, bloques)], { type: 'application/json' });
 		const enlace = document.createElement('a');
 		enlace.href = URL.createObjectURL(archivo);
 		enlace.download = nombreDeArchivo(mundo.nombre);
@@ -128,13 +147,17 @@
 		const archivo = archivoInput?.files?.[0];
 		if (!archivo || !archivoInput) return;
 		archivoInput.value = '';
-		// Un mundo de la fase 0 pesa unos cientos de bytes; más de 1 MB no es un mundo de Myria.
-		if (archivo.size > 1_000_000) {
+		// La isla con sus bloques pesa unos pocos kB; más de 4 MB no es un mundo de Myria.
+		if (archivo.size > 4_000_000) {
 			mensaje = 'Ese archivo es demasiado grande para ser un mundo de Myria.';
 			return;
 		}
 		try {
-			const mundo = desdeArchivo(await archivo.text(), { ahora: Date.now(), id: nuevoId() });
+			const { mundo, bloques } = desdeArchivo(await archivo.text(), { ahora: Date.now(), id: nuevoId() });
+			if (bloques && almacen) {
+				await almacen.guardar(mundo);
+				await almacen.guardarBloques(mundo, bloques, mundo.editado);
+			}
 			await guardar(mundo, `Importaste «${mundo.nombre}» como una copia tuya.`);
 		} catch (e) {
 			mensaje = e instanceof ErrorDeArchivo ? e.message : 'No se pudo leer ese archivo.';
@@ -204,10 +227,11 @@
 	{:else if mundos.length === 0}
 		<div class="vacio">
 			<p>Todavía no tienes mundos en este dispositivo.</p>
-			<p>Crea uno nuevo o importa un archivo <code>.myria</code>.</p>
+			<p>Crea uno nuevo, importa un archivo <code>.myria</code> o prueba la primera isla.</p>
+			<button type="button" class="boton primario probar" onclick={probarIsla}>Probar Isla Umbral</button>
 		</div>
 	{:else}
-		<p class="nota" id="nota-abrir">Abrir un mundo para jugarlo llega con la primera versión jugable.</p>
+		<p class="nota">Cada mundo nuevo empieza como Isla Umbral. Tus cambios se guardan en este dispositivo.</p>
 		<ul class="lista">
 			{#each mundos as mundo (mundo.id)}
 				{@const menuId = `menu-${mundo.id}`}
@@ -228,7 +252,7 @@
 						<span class="editado">{cuandoSeEdito(mundo.editado, ahora)}</span>
 					</div>
 					<div class="acciones-fila">
-						<button type="button" class="boton primario chico" disabled aria-describedby="nota-abrir">Abrir</button>
+						<a class="boton primario chico" href="/jugar?mundo={encodeURIComponent(mundo.id)}" aria-label="Abrir {mundo.nombre}">Abrir</a>
 						<button
 							id={botonId}
 							type="button"
@@ -513,6 +537,10 @@
 
 	code {
 		color: var(--crema);
+	}
+
+	.probar {
+		margin-top: 0.75rem;
 	}
 
 	@media (max-width: 860px) {

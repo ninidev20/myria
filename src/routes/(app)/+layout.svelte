@@ -44,8 +44,8 @@
 
 	<p class="aviso-previa">
 		<span class="contenedor">
-			<strong>Vista previa.</strong> Myria todavía no se puede jugar. Mis mundos ya guarda en este dispositivo;
-			Explorar, Mods y Galería muestran ejemplos.
+			<strong>Vista previa.</strong> En Mis mundos ya puedes abrir un mundo y construir en Isla Umbral, la
+			primera isla de prueba. Explorar, Mods y Galería muestran ejemplos.
 		</span>
 	</p>
 
