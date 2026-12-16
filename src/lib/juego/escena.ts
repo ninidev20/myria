@@ -10,9 +10,12 @@
 // Kit 3D v1 de Arais: luz de atardecer con sol a la derecha (39° al este del norte, 19° de
 // altura), relleno lila, niebla lineal solo en la geometría y sombras suaves cercanas.
 import * as THREE from 'three';
-import { claveSector, type Colocacion, type DecoradoClasico, type DecoradoKit, type Partida } from '@myria/nucleo';
+import { claveSector, JUGADOR, type Colocacion, type DecoradoClasico, type DecoradoKit, type Partida } from '@myria/nucleo';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
+import { crearNubes, type Nubes } from './nubes';
+import { brotesDeSector } from './pasto';
+import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Viento } from './vegetacion';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
@@ -59,14 +62,16 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const guardar = <T extends { dispose(): void }>(x: T) => (desechables.push(x), x);
 	let cerrada = false;
 
-	// --- Cielo: degradado al instante; el panorama del kit lo reemplaza al llegar. ---
+	// --- Cielo de fantasía, todo en código y listo desde el primer cuadro: degradado de atardecer y
+	// un sol grande con halo y rayos que giran despacio. Las nubes son objetos aparte (nubes.ts).
+	const horizonte = new THREE.Color('#F2C4AE');
 	const cieloUniforms = {
-		arriba: { value: new THREE.Color('#9C8CCB') },
-		horizonte: { value: new THREE.Color('#F0C3B1') },
+		arriba: { value: new THREE.Color('#7F72C6') },
+		medio: { value: new THREE.Color('#C9A6CF') },
+		horizonte: { value: horizonte },
 		abajo: { value: new THREE.Color(LUZ.niebla.color) },
 		sol: { value: LUZ.sol.hacia.clone() },
-		panorama: { value: null as THREE.Texture | null },
-		mezcla: { value: 0 }
+		tiempo: { value: 0 }
 	};
 	const cielo = new THREE.Mesh(
 		guardar(new THREE.SphereGeometry(300, 32, 16)),
@@ -77,21 +82,29 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				fog: false,
 				uniforms: cieloUniforms,
 				vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-				// El panorama es equirrectangular con el norte (−Z) al centro. Girarlo 90° en Y es lo
-				// mismo que scene.backgroundRotation.y = π/2 de la guía de luz: el sol queda a la derecha.
-				fragmentShader: `uniform vec3 arriba; uniform vec3 horizonte; uniform vec3 abajo; uniform vec3 sol;
-					uniform sampler2D panorama; uniform float mezcla; varying vec3 vDir;
+				fragmentShader: `uniform vec3 arriba; uniform vec3 medio; uniform vec3 horizonte; uniform vec3 abajo; uniform vec3 sol;
+					uniform float tiempo; varying vec3 vDir;
 					void main(){
 						vec3 d = normalize(vDir);
 						float h = d.y;
-						vec3 c = h > 0.0 ? mix(horizonte, arriba, pow(smoothstep(0.0, 0.75, h), 0.8)) : mix(horizonte, abajo, smoothstep(0.0, 0.25, -h));
-						float s = max(dot(d, sol), 0.0);
-						c += vec3(1.0, 0.82, 0.55) * (pow(s, 600.0) * 1.6 + pow(s, 12.0) * 0.25);
-						if (mezcla > 0.0) {
-							vec3 r = vec3(-d.z, d.y, d.x);
-							vec2 uv = vec2(atan(r.z, r.x) * 0.15915494 + 0.5, asin(clamp(r.y, -1.0, 1.0)) * 0.31830989 + 0.5);
-							c = mix(c, texture2D(panorama, uv).rgb, mezcla);
-						}
+						vec3 c = h > 0.0
+							? mix(mix(horizonte, medio, smoothstep(0.0, 0.28, h)), arriba, smoothstep(0.22, 0.85, h))
+							: mix(horizonte, abajo, smoothstep(0.0, 0.2, -h));
+						float ang = acos(clamp(dot(d, sol), -1.0, 1.0));
+						// Resplandor que tiñe el cielo alrededor del sol.
+						c += vec3(1.0, 0.72, 0.45) * (exp(-ang * 2.2) * 0.32 + exp(-ang * 8.0) * 0.45);
+						// Rayos suaves: dos coronas que giran en sentidos opuestos.
+						vec3 t1 = normalize(cross(sol, vec3(0.0, 1.0, 0.0)));
+						vec3 t2 = cross(t1, sol);
+						float phi = atan(dot(d, t2), dot(d, t1));
+						float rayos = pow(0.5 + 0.5 * sin(phi * 9.0 + tiempo * 0.05), 8.0) + 0.6 * pow(0.5 + 0.5 * sin(phi * 14.0 - tiempo * 0.03), 10.0);
+						c += vec3(1.0, 0.86, 0.6) * rayos * (1.0 - smoothstep(0.08, 0.55, ang)) * smoothstep(0.06, 0.11, ang) * 0.22;
+						// Disco grande con borde suave y un anillo claro: un sol de cuento, no de foto.
+						float disco = 1.0 - smoothstep(0.072, 0.08, ang);
+						float da = (ang - 0.1) * 55.0;
+						float anillo = exp(-da * da) * 0.25;
+						c += vec3(1.0, 0.9, 0.7) * anillo;
+						c = mix(c, mix(vec3(1.0, 0.99, 0.93), vec3(1.0, 0.86, 0.55), smoothstep(0.0, 0.075, ang)) * 1.35, disco);
 						gl_FragColor = vec4(c, 1.0);
 						#include <colorspace_fragment>
 					}`
@@ -206,7 +219,46 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		agregarArbol(decorado, clasico, guardar);
 		const cascada = agregarCascada(decorado, clasico, guardar);
 		animar.push((t) => (cascada.offset.y = (t * 0.9) % 1));
-		agregarNubes(decorado, centro, guardar);
+	}
+	agregarIslasLejanas(decorado, centro, guardar);
+
+	// --- Pasto, flores y nubes: en código, sin descargas; su cantidad depende de la calidad. ---
+	const viento: Viento = crearViento();
+	const moldes = crearMoldes(viento);
+	guardar(moldes.mata);
+	guardar(moldes.tallo);
+	guardar(moldes.corola);
+	guardar(moldes.materialPasto);
+	guardar(moldes.materialFlor);
+	const vegetacion = new Map<string, THREE.InstancedMesh[]>();
+	const brotes = new THREE.Group();
+	escena.add(brotes);
+	let pastoDe: Perfil | undefined;
+	let nubes: Nubes | undefined;
+
+	function brotarSector(clave: string) {
+		for (const vieja of vegetacion.get(clave) ?? []) {
+			brotes.remove(vieja);
+			vieja.dispose();
+		}
+		vegetacion.delete(clave);
+		if (!pastoDe) return;
+		const [sx, sy, sz] = clave.split(',').map(Number);
+		const mallas = mallasDeBrotes(brotesDeSector(partida.terreno, sx, sy, sz, pastoDe, kit?.tapadas), moldes);
+		for (const m of mallas) brotes.add(m);
+		if (mallas.length) vegetacion.set(clave, mallas);
+	}
+
+	function sembrar() {
+		if (pastoDe === perfil) return;
+		pastoDe = perfil;
+		for (const clave of [...vegetacion.keys(), ...partida.terreno.claves()]) brotarSector(clave);
+		if (nubes) {
+			escena.remove(nubes.objeto);
+			nubes.dispose();
+		}
+		nubes = crearNubes(centro, LUZ.sol.hacia, perfil.nubes, horizonte);
+		escena.add(nubes.objeto);
 	}
 
 	// Contorno del bloque apuntado.
@@ -268,6 +320,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				console.warn(`Myria: no cargó «${nombre}» del kit`, e);
 			}
 		};
+		// Lo que no se descarga va primero: el pasto y las nubes aparecen al instante.
+		await etapa('pasto y nubes', async () => sembrar());
 		if (kit)
 			await etapa('piezas', () => {
 				piezasListas ??= montarPiezas();
@@ -287,12 +341,6 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				})
 			)
 		);
-		await etapa('cielo', async () => {
-			const t = await imagen(`cielo-${p.cielo}.webp`, false);
-			if (cerrada || p !== perfil) return;
-			cieloUniforms.panorama.value = t;
-			cieloUniforms.mezcla.value = 1;
-		});
 		if (kit && p.plantas)
 			await etapa('plantas', () => {
 				plantasListas ??= montarPlantas();
@@ -365,6 +413,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		for (const c of kit.colocaciones) {
 			if (c.pieza !== 'planta' || !c.sprite || !PLANTAS[c.sprite]) continue;
 			plantas.add(planta(c, PLANTAS[c.sprite], materiales.get(c.sprite)!, guardar));
+		for (const m of materiales.values()) {
+			mecer(m, viento, 0.12);
+			m.needsUpdate = true;
+		}
 		}
 		decorado.add(plantas);
 	}
@@ -385,6 +437,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			for (const clave of lista) {
 				const [sx, sy, sz] = clave.split(',').map(Number);
 				dibujarSector(claveSector(sx, sy, sz));
+				brotarSector(claveSector(sx, sy, sz));
 			}
 		},
 		dibujar(dt) {
@@ -399,6 +452,11 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			if (obj) contorno.position.set(obj.celda[0] + 0.5, obj.celda[1] + 0.5, obj.celda[2] + 0.5);
 
 			cielo.position.copy(camara.position);
+			cieloUniforms.tiempo.value = tiempo;
+			viento.tiempo.value = tiempo;
+			viento.jugador.value.set(ojos.x, ojos.y - JUGADOR.ojos, ojos.z);
+			camara.updateMatrixWorld();
+			nubes?.animar(tiempo, camara);
 			for (const a of animar) a(tiempo);
 			renderer.render(escena, camara);
 		},
@@ -421,6 +479,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		destruir() {
 			cerrada = true;
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
+			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
+			nubes?.dispose();
 			decorado.traverse((o) => {
 				if (o instanceof THREE.Mesh) o.geometry.dispose();
 			});
@@ -475,6 +535,7 @@ function instancias(c: Colocacion, moldes: Map<string, THREE.Object3D>): THREE.O
 function planta(c: Colocacion, medidas: { ancho: number; alto: number; pivote: number }, material: THREE.Material, guardar: Guardar) {
 	const g = guardar(new THREE.PlaneGeometry(medidas.ancho, medidas.alto));
 	g.translate(0, medidas.alto * (0.5 - medidas.pivote), 0);
+	alturaDesdeUv(g);
 	const normales = g.getAttribute('normal');
 	for (let i = 0; i < normales.count; i++) normales.setXYZ(i, 0, 1, 0);
 	const grupo = new THREE.Group();
@@ -723,21 +784,10 @@ function agregarCascada(destino: THREE.Group, decorado: DecoradoClasico, guardar
 	return textura;
 }
 
-/** Nubes bajo la isla e islas lejanas: decorado sin colisión que la niebla funde. */
-function agregarNubes(destino: THREE.Group, centro: THREE.Vector3, guardar: Guardar) {
-	const nube = guardar(new THREE.MeshStandardMaterial({ color: '#EDE3F7', roughness: 1, transparent: true, opacity: 0.9 }));
+/** Islas lejanas flotando: decorado sin colisión que la niebla funde. */
+function agregarIslasLejanas(destino: THREE.Group, centro: THREE.Vector3, guardar: Guardar) {
 	const roca = guardar(new THREE.MeshStandardMaterial({ color: '#8C7FA6', roughness: 1 }));
 	const pasto = guardar(new THREE.MeshStandardMaterial({ color: '#559C71', roughness: 1 }));
-	let semilla = 7;
-	const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
-	for (let i = 0; i < 26; i++) {
-		const angulo = azar() * Math.PI * 2;
-		const dist = 18 + azar() * 70;
-		const bola = new THREE.Mesh(new THREE.SphereGeometry(3 + azar() * 5, 14, 8), nube);
-		bola.scale.y = 0.38;
-		bola.position.set(centro.x + Math.cos(angulo) * dist, -14 - azar() * 10, centro.z + Math.sin(angulo) * dist);
-		destino.add(bola);
-	}
 	const lejanas: [number, number, number, number][] = [
 		[-60, 6, -52, 4],
 		[64, 10, -42, 5],

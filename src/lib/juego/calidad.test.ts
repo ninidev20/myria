@@ -21,4 +21,12 @@ describe('perfiles de calidad', () => {
 		expect(PERFILES.medio.texturas).toBe(512);
 		expect(PERFILES.alto.texturas).toBe(1024);
 	});
+
+	test('todos tienen pasto, flores y nubes, y crecen con la calidad', () => {
+		expect(PERFILES.bajo.pasto).toBeGreaterThan(0);
+		expect(PERFILES.bajo.pasto).toBeLessThan(PERFILES.medio.pasto);
+		expect(PERFILES.medio.pasto).toBeLessThan(PERFILES.alto.pasto);
+		expect(PERFILES.bajo.flores).toBeLessThan(PERFILES.alto.flores);
+		expect(PERFILES.bajo.nubes).toBeLessThan(PERFILES.alto.nubes);
+	});
 });

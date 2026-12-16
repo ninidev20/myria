@@ -58,7 +58,7 @@ export async function texturaKit(archivo: string, color: boolean, anisotropia: n
 	return t;
 }
 
-/** Imagen sin repetir (cielo, plantas). */
+/** Imagen sin repetir (plantas). */
 export async function imagenKit(archivo: string, mipmaps: boolean): Promise<THREE.Texture> {
 	const t = await cargador.loadAsync(`${RUTA_KIT}/${archivo}`);
 	t.colorSpace = THREE.SRGBColorSpace;

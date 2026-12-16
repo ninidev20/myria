@@ -80,7 +80,7 @@
 			calidad = calidadInicial(parametros.get('calidad'), localStorage.getItem('myria.calidad'), tactil);
 			try {
 				// El motor 3D llega aparte para que Mis mundos y la portada no lo descarguen. El kit
-				// 3D (texturas, piezas, cielo) llega después, ya con el jugador moviéndose.
+				// 3D (pasto, nubes, piezas y texturas) llega después, ya con el jugador moviéndose.
 				const { crearEscena } = await import('#lib/juego/escena.ts');
 				escena = crearEscena(lienzo, partida, calidad);
 			} catch {

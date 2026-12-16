@@ -10,7 +10,8 @@ Hace los archivos livianos que descarga /jugar (nunca la portada):
   primer nivel con su id del catálogo.
 - texturas/<material>-{albedo,normal}-{512,1024}.webp
 - plantas/<id>.webp (256 con transparencia)
-- cielo-{2048,4096}.webp
+
+El cielo del kit no se usa: el juego dibuja en código un cielo de fantasía con nubes que se mueven.
 
 Necesita Python 3 con numpy y Pillow.
 """
@@ -203,10 +204,6 @@ def main():
     plantas = json.loads((kit / 'vegetacion' / 'plantas.json').read_text())['plantas']
     for p in plantas:
         webp(kit / 'vegetacion' / p['archivo'], salida_dir / 'plantas' / f"{p['id']}.webp", 256, 88)
-
-    cielo = kit / 'cielo' / 'umbral-atardecer-360-4096x2048.webp'
-    webp(cielo, salida_dir / 'cielo-2048.webp', 2048, 82)
-    (salida_dir / 'cielo-4096.webp').write_bytes(cielo.read_bytes())
 
 
 if __name__ == '__main__':

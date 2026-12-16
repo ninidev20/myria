@@ -1,8 +1,8 @@
 // Perfiles de calidad del dibujo. Es TypeScript puro (se prueba con bun test).
 //
 // Regla de Myria: el juego carga al instante. Los tres perfiles arrancan igual (colores lisos y
-// cielo de degradado, sin descargar nada del kit) y solo cambian lo que llega después, en segundo
-// plano: qué tamaño de textura, si hay relieve (mapa normal), qué cielo y qué sombra.
+// el mismo cielo hecho en código, sin descargar nada del kit) y cambian lo que llega después: qué
+// tamaño de textura, si hay relieve (mapa normal), qué sombra, cuánto pasto, flores y nubes.
 export type Calidad = 'bajo' | 'medio' | 'alto';
 
 export const CALIDADES: readonly Calidad[] = ['bajo', 'medio', 'alto'];
@@ -18,14 +18,19 @@ export type Perfil = {
 	texturas: 512 | 1024;
 	/** Mapas normales (relieve fino); en bajo no se descargan. */
 	relieve: boolean;
-	cielo: 2048 | 4096;
 	plantas: boolean;
+	/** Matas de pasto (cinco hojas cada una) por metro cuadrado de jade. */
+	pasto: number;
+	/** Flores por metro cuadrado de jade. */
+	flores: number;
+	/** Cuántas nubes, de 0 a 1. */
+	nubes: number;
 };
 
 export const PERFILES: Record<Calidad, Perfil> = {
-	bajo: { pixeles: 1, antialias: false, sombras: 0, sombraSuave: false, texturas: 512, relieve: false, cielo: 2048, plantas: true },
-	medio: { pixeles: 1.5, antialias: false, sombras: 1024, sombraSuave: false, texturas: 512, relieve: true, cielo: 2048, plantas: true },
-	alto: { pixeles: 2, antialias: true, sombras: 2048, sombraSuave: true, texturas: 1024, relieve: true, cielo: 4096, plantas: true }
+	bajo: { pixeles: 1, antialias: false, sombras: 0, sombraSuave: false, texturas: 512, relieve: false, plantas: true, pasto: 5, flores: 0.3, nubes: 0.5 },
+	medio: { pixeles: 1.5, antialias: false, sombras: 1024, sombraSuave: false, texturas: 512, relieve: true, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8 },
+	alto: { pixeles: 2, antialias: true, sombras: 2048, sombraSuave: true, texturas: 1024, relieve: true, plantas: true, pasto: 22, flores: 1, nubes: 1 }
 };
 
 export const esCalidad = (v: unknown): v is Calidad => typeof v === 'string' && (CALIDADES as readonly string[]).includes(v);
