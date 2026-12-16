@@ -5,6 +5,10 @@
 // encima lo quita, porque la escena vuelve a pedir los brotes del sector que cambió.
 // Las posiciones salen de un azar fijo por celda: el mismo mundo siempre se ve igual.
 import { AIRE, JADE, LADO, type Terreno } from '@myria/nucleo';
+import { solido } from './cesped';
+
+/** Lo que se aparta una brizna del canto redondeado del césped en un lado al aire. */
+export const BORDE_AL_AIRE = 0.08;
 
 /** Cada brote son 6 números seguidos: x, y, z, giro, tamaño y tono (0 a 1). */
 export const CAMPOS = 6;
@@ -52,12 +56,19 @@ export function brotesDeSector(
 				if (terreno.leer(x, y, z) !== JADE || terreno.leer(x, y + 1, z) !== AIRE) continue;
 				if (tapadas.has(`${x},${y},${z}`)) continue;
 				const azar = azarDe(x, y, z, 1);
+				// En un lado al aire el césped se redondea: las briznas no deben flotar sobre el canto.
+				const lado = (dx: number, dz: number, margen: number) =>
+					solido(terreno.leer(x + dx, y, z + dz)) ? margen : Math.max(margen, BORDE_AL_AIRE);
 				const brotar = (lista: number[], n: number, margen: number) => {
+					const x0 = lado(-1, 0, margen);
+					const x1 = lado(1, 0, margen);
+					const z0 = lado(0, -1, margen);
+					const z1 = lado(0, 1, margen);
 					for (let i = 0; i < n; i++)
 						lista.push(
-							x + margen + azar() * (1 - 2 * margen),
+							x + x0 + azar() * (1 - x0 - x1),
 							y + 1,
-							z + margen + azar() * (1 - 2 * margen),
+							z + z0 + azar() * (1 - z0 - z1),
 							azar() * Math.PI * 2,
 							0.75 + azar() * 0.55,
 							azar()

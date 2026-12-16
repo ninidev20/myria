@@ -49,22 +49,27 @@ describe('malla de un sector', () => {
 
 	test('la isla entera se dibuja con pocas caras por bloque', () => {
 		const t = new Partida().terreno;
+		let jade = 0;
 		let caras = 0;
 		for (const clave of t.claves()) {
 			const [sx, sy, sz] = clave.split(',').map(Number);
+			for (let x = 0; x < 16; x++)
+				for (let y = 0; y < 16; y++)
+					for (let z = 0; z < 16; z++) if (t.leer(sx * 16 + x, sy * 16 + y, sz * 16 + z) === JADE) jade++;
 			const m = mallaDeSector(t, sx, sy, sz);
 			caras += m.opaca.caras + m.vidrio.caras;
 		}
-		// Muchos menos que 6 por bloque: las caras internas no se dibujan.
-		expect(caras).toBeLessThan(t.contar() * 1.5);
+		// Los cubos: muchos menos que 6 caras por bloque, porque las internas no se dibujan.
+		// El jade lleva césped con volumen: unas 30 caras (60 triángulos) por bloque en calidad media.
+		expect(caras).toBeLessThan((t.contar() - jade) * 1.5 + jade * 40);
 	});
 
 	test('el jade lleva pasto arriba y tierra a los lados, cada uno en su grupo', () => {
 		const t = new Terreno();
 		t.poner(3, 3, 3, JADE);
 		const { opaca } = mallaDeSector(t, 0, 0, 0);
-		const por = Object.fromEntries(opaca.grupos.map((g) => [SUPERFICIES[g.superficie], g.cuenta / 6]));
-		expect(por).toEqual({ 'pasto-superior': 1, 'tierra-lateral': 5 });
+		const nombres = opaca.grupos.map((g) => SUPERFICIES[g.superficie]).sort();
+		expect(nombres).toEqual(['pasto-superior', 'tierra-lateral']);
 		const total = opaca.grupos.reduce((n, g) => n + g.cuenta, 0);
 		expect(total).toBe(opaca.indices.length);
 	});
@@ -79,6 +84,8 @@ describe('malla de un sector', () => {
 
 		const p = new Partida();
 		const tapadas = (p.plantilla.decorado as DecoradoKit).tapadas;
+		// El jade tapado (la poza) se dibuja como cubo; el resto del jade lleva volumen.
+		const jadeTapado = new Set([...tapadas].filter((k) => p.terreno.leer(...(k.split(',').map(Number) as [number, number, number])) === JADE));
 		let caras = 0;
 		let carasSin = 0;
 		let bajoLosa = 0;
@@ -86,7 +93,7 @@ describe('malla de un sector', () => {
 			const [sx, sy, sz] = clave.split(',').map(Number);
 			const m = mallaDeSector(p.terreno, sx, sy, sz, tapadas).opaca;
 			caras += m.caras;
-			carasSin += mallaDeSector(p.terreno, sx, sy, sz).opaca.caras;
+			carasSin += mallaDeSector(p.terreno, sx, sy, sz, jadeTapado).opaca.caras;
 			bajoLosa += m.grupos.filter((g) => g.cubierta).reduce((n, g) => n + g.cuenta / 6, 0);
 		}
 		// Ninguna cara falta: bajo cada losa, peldaño o poza hay piso, aunque no se vea.

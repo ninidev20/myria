@@ -8,10 +8,13 @@
 //   cada grupo con su textura; el color sale de la textura y del material, no del vértice.
 // - Cada vértice lleva oclusión ambiental (las esquinas cóncavas se oscurecen, en `colores`) y un
 //   «bisel»: coordenadas por cara para que el sombreado sugiera el microbisel de la cerámica.
+// - El jade se dibuja con volumen (cesped.ts): tierra retraída y cubierta gruesa de césped que se
+//   junta con sus vecinos. Los demás materiales siguen siendo cubos.
 // - Las caras de arriba tapadas por una losa, un peldaño o la poza van en grupos aparte
 //   (`cubierta`), que la escena dibuja un poco hacia atrás en profundidad: así no parpadean contra
 //   la losa, y por el bisel redondeado del borde de la losa se ve piso y no el vacío de abajo.
 import { AIRE, esTransparente, JADE, LADO, material, type Terreno } from '@myria/nucleo';
+import { DETALLES, mallarCesped, type Consulta, type Detalle, type Salida, type Vec } from './cesped';
 
 /** Superficies del kit (texturas/materiales.json), en el orden de sus índices. */
 export const SUPERFICIES = [
@@ -67,7 +70,7 @@ const UV: [number, number][] = [
 ];
 const BRILLO_AO = [0.55, 0.72, 0.86, 1];
 
-class Constructor {
+class Constructor implements Salida {
 	posiciones: number[] = [];
 	normales: number[] = [];
 	colores: number[] = [];
@@ -75,6 +78,8 @@ class Constructor {
 	/** Una lista por superficie y otra por superficie cubierta (desde `SUPERFICIES.length`). */
 	indices: number[][] = [...SUPERFICIES, ...SUPERFICIES].map(() => []);
 	caras = 0;
+	/** Triángulos sueltos (los del jade con volumen); las caras de cubo cuentan aparte. */
+	triangulos = 0;
 
 	cara(x: number, y: number, z: number, c: Cara, superficie: number, fuerzaBisel: number, ao: number[], cubierta = false) {
 		const base = this.posiciones.length / 3;
@@ -93,6 +98,19 @@ class Constructor {
 		this.caras++;
 	}
 
+	vertice(p: Vec, n: Vec, ao: number): number {
+		this.posiciones.push(p[0], p[1], p[2]);
+		this.normales.push(n[0], n[1], n[2]);
+		this.colores.push(ao, ao, ao);
+		this.bisel.push(0.5, 0.5, 0);
+		return this.posiciones.length / 3 - 1;
+	}
+
+	triangulo(superficie: number, a: number, b: number, c: number) {
+		this.indices[superficie].push(a, b, c);
+		this.triangulos++;
+	}
+
 	cerrar(): Malla {
 		const grupos: Grupo[] = [];
 		let inicio = 0;
@@ -109,7 +127,7 @@ class Constructor {
 			bisel: Float32Array.from(this.bisel),
 			indices: Uint32Array.from(this.indices.flat()),
 			grupos,
-			caras: this.caras
+			caras: this.caras + this.triangulos / 2
 		};
 	}
 }
@@ -126,7 +144,8 @@ export function mallaDeSector(
 	sx: number,
 	sy: number,
 	sz: number,
-	tapadas: ReadonlySet<string> = new Set()
+	tapadas: ReadonlySet<string> = new Set(),
+	detalle: Detalle = DETALLES.medio
 ): MallasDeSector {
 	const opaca = new Constructor();
 	const vidrio = new Constructor();
@@ -137,6 +156,11 @@ export function mallaDeSector(
 		const v = terreno.leer(x, y, z);
 		return v !== AIRE && !esTransparente(v);
 	};
+	const consulta: Consulta = {
+		terreno,
+		perfilada: (x, y, z) => terreno.leer(x, y, z) === JADE && !tapadas.has(`${x},${y},${z}`),
+		superficie: superficieDe
+	};
 
 	for (let ly = 0; ly < LADO; ly++)
 		for (let lz = 0; lz < LADO; lz++)
@@ -146,6 +170,10 @@ export function mallaDeSector(
 				const z = oz + lz;
 				const v = terreno.leer(x, y, z);
 				if (v === AIRE) continue;
+				if (consulta.perfilada(x, y, z)) {
+					mallarCesped(opaca, consulta, x, y, z, detalle);
+					continue;
+				}
 				const m = material(v)!;
 				const destino = m.opacidad !== undefined ? vidrio : opaca;
 				for (const c of CARAS) {

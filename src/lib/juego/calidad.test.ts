@@ -29,4 +29,10 @@ describe('perfiles de calidad', () => {
 		expect(PERFILES.bajo.flores).toBeLessThan(PERFILES.alto.flores);
 		expect(PERFILES.bajo.nubes).toBeLessThan(PERFILES.alto.nubes);
 	});
+
+	test('el césped con volumen se redondea más con la calidad', () => {
+		expect(PERFILES.bajo.cesped).toBe('bajo');
+		expect(PERFILES.medio.cesped).toBe('medio');
+		expect(PERFILES.alto.cesped).toBe('alto');
+	});
 });

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { JADE, MARFIL, Terreno } from '@myria/nucleo';
-import { brotesDeSector, CAMPOS } from './pasto';
+import { BORDE_AL_AIRE, brotesDeSector, CAMPOS } from './pasto';
 
 function llano(material = JADE) {
 	const t = new Terreno();
@@ -24,6 +24,24 @@ describe('pasto y flores', () => {
 		expect(a.flores.length).toBe(0);
 		for (let i = 1; i < a.pasto.length; i += CAMPOS) expect(a.pasto[i]).toBe(1);
 		expect(brotesDeSector(t, 0, 0, 0, { pasto: 10, flores: 0 }).pasto).toEqual(a.pasto);
+	});
+
+	test('las briznas no flotan sobre el canto redondeado de un lado al aire', () => {
+		const t = llano();
+		const { pasto } = brotesDeSector(t, 0, 0, 0, { pasto: 40, flores: 0 });
+		let cercaJunto = false;
+		for (let i = 0; i < pasto.length; i += CAMPOS) {
+			const x = pasto[i];
+			const z = pasto[i + 2];
+			// El llano mide 4×4: los cantos de afuera están al aire.
+			expect(x).toBeGreaterThanOrEqual(BORDE_AL_AIRE);
+			expect(x).toBeLessThanOrEqual(4 - BORDE_AL_AIRE);
+			expect(z).toBeGreaterThanOrEqual(BORDE_AL_AIRE);
+			expect(z).toBeLessThanOrEqual(4 - BORDE_AL_AIRE);
+			// Entre dos celdas de jade el pasto sigue casi hasta la junta.
+			if (Math.abs(x - 2) < BORDE_AL_AIRE / 2) cercaJunto = true;
+		}
+		expect(cercaJunto).toBe(true);
 	});
 
 	test('una densidad con fracción da más o menos esa cantidad', () => {
