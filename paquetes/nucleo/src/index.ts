@@ -8,3 +8,4 @@ export * from './mapa-umbral';
 export * from './partida';
 export * from './rayo';
 export * from './terreno';
+export * from './umbral';
