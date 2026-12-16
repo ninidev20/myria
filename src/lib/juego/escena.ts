@@ -10,13 +10,14 @@
 // Kit 3D v1 de Arais: luz de atardecer con sol a la derecha (39° al este del norte, 19° de
 // altura), relleno lila, niebla lineal solo en la geometría y sombras suaves cercanas.
 import * as THREE from 'three';
-import { claveSector, JUGADOR, type Colocacion, type DecoradoClasico, type DecoradoKit, type Partida } from '@myria/nucleo';
+import { claveSector, JUGADOR, type Colocacion, type DecoradoClasico, type DecoradoKit, type IdUmbral, type Partida } from '@myria/nucleo';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
 import { brotesDeSector } from './pasto';
 import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Viento } from './vegetacion';
 import { DETALLES } from './cesped';
+import { crearUmbralEscena, type EscenaUmbral } from './umbral-escena';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
@@ -31,6 +32,10 @@ export type Escena = {
 	cambiarCalidad(calidad: Calidad): void;
 	/** Se cumple cuando terminó la carga en segundo plano, aunque alguna etapa haya fallado. */
 	completa: Promise<void>;
+	/** Manzanitas, huecos y portal (solo en la isla del kit). */
+	umbral?: EscenaUmbral;
+	/** Lo del Umbral que se mira, y si se está construyendo (muestra el contorno del bloque). */
+	enfocar(id: IdUmbral | null, construir: boolean): void;
 	destruir(): void;
 };
 
@@ -47,7 +52,7 @@ const PIEDRAS: Record<string, string> = { 'piedra-crema': '#E1CAA4', 'piedra-cal
 
 const RAIZ_TRONCO = 0.102;
 
-export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad): Escena {
+export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false): Escena {
 	let perfil: Perfil = PERFILES[calidadInicial];
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: perfil.antialias, powerPreference: 'high-performance' });
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -225,6 +230,11 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		animar.push((t) => (cascada.offset.y = (t * 0.9) % 1));
 	}
 	agregarIslasLejanas(decorado, centro, guardar);
+
+	// --- Despierta el Umbral: en código, listo desde el primer cuadro. ---
+	const umbral = kit && partida.umbral ? crearUmbralEscena(escena, partida, { reducido, sencillo: perfil.cesped === 'bajo' }) : undefined;
+	let construir = true;
+	let enfoque: IdUmbral | null = null;
 
 	// --- Pasto, flores y nubes: en código, sin descargas; su cantidad depende de la calidad. ---
 	const viento: Viento = crearViento();
@@ -437,7 +447,14 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 	return {
 		completa,
+		umbral,
+		enfocar(id, enConstruir) {
+			enfoque = id;
+			construir = enConstruir;
+			umbral?.enfocar(id);
+		},
 		actualizar(lista) {
+			if (lista.length) umbral?.refrescar();
 			for (const clave of lista) {
 				const [sx, sy, sz] = clave.split(',').map(Number);
 				dibujarSector(claveSector(sx, sy, sz));
@@ -451,7 +468,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			camara.position.set(ojos.x, ojosY, ojos.z);
 			camara.rotation.set(partida.inclinacion, partida.giro, 0);
 
-			const obj = partida.objetivo();
+			const obj = construir && !enfoque ? partida.objetivo() : null;
 			contorno.visible = !!obj;
 			if (obj) contorno.position.set(obj.celda[0] + 0.5, obj.celda[1] + 0.5, obj.celda[2] + 0.5);
 
@@ -462,6 +479,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			camara.updateMatrixWorld();
 			nubes?.animar(tiempo, camara);
 			for (const a of animar) a(tiempo);
+			umbral?.animar(tiempo, dt, camara);
 			renderer.render(escena, camara);
 		},
 		tamano(nuevoAncho, nuevoAlto) {
@@ -478,6 +496,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			const antes = perfil.cesped;
 			perfil = PERFILES[calidad];
 			aplicarPerfil();
+			umbral?.opciones({ reducido, sencillo: perfil.cesped === 'bajo' });
 			// El césped cambia de redondez: se vuelven a mallar los sectores (es rápido, unos 60 ms la isla).
 			if (perfil.cesped !== antes) for (const clave of [...sectores.keys()]) dibujarSector(clave);
 			canvas.dataset.kit = 'cargando';
@@ -485,6 +504,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		},
 		destruir() {
 			cerrada = true;
+			umbral?.dispose();
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
 			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
 			nubes?.dispose();

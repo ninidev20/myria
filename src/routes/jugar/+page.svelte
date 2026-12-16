@@ -4,12 +4,23 @@
 	// traduce teclas y toques a la partida, la dibuja y guarda los bloques en este dispositivo.
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { MATERIALES, Partida, type Motivo } from '@myria/nucleo';
+	import { cercaDelArco, MANZANAS, MATERIALES, Partida, pista, type IdUmbral, type Lugar, type Motivo, type Toque } from '@myria/nucleo';
 	import type { Escena } from '#lib/juego/escena.ts';
 	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
-	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
+	import {
+		accionDe,
+		avisoDe,
+		entradaDe,
+		mirarCon,
+		NOMBRES_LUGAR,
+		PISTAS,
+		vectorDePalanca,
+		type Modo,
+		type Palanca
+	} from '#lib/juego/controles.ts';
+	import { colaDeGuardado } from '#lib/mundos/guardado.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
-	import { plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
+	import { conProgreso, plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
 
 	const RANURAS = MATERIALES.slice(0, 6);
 	const MOTIVOS: Partial<Record<Motivo, string>> = {
@@ -35,6 +46,25 @@
 	let calidad = $state<Calidad>('alto');
 	let perilla = $state({ x: 0, y: 0 });
 	let fps = $state<number | null>(null);
+
+	// Despierta el Umbral.
+	let dialogoMochila = $state<HTMLDialogElement>();
+	let mochila = $state(false);
+	let modo = $state<Modo>('explorar');
+	let materiales = $state(false);
+	let enfoque = $state<IdUmbral | null>(null);
+	let accion = $state<ReturnType<typeof accionDe>>(null);
+	let tomadas = $state<Lugar[]>([]);
+	let activo = $state(false);
+	let conUmbral = $state(false);
+	let umbralFuturo = $state(false);
+	let perdidas = $state<Lugar[]>([]);
+	let junto = $state(false);
+	let examen = $state<{ texto: string; pista: Lugar | null; vista: boolean } | null>(null);
+	/** Lo que se mostraba al apretar E o el botón de acción: al soltar se revalida. */
+	let apretado: IdUmbral | null = null;
+	let dedoAccion: number | null = null;
+	let calmaHasta = 0;
 
 	let partida: Partida | undefined;
 	let escena: Escena | undefined;
@@ -65,7 +95,10 @@
 				if (!mundo) throw new Error('sin-mundo');
 				nombre = mundo.nombre;
 				const bloques = await almacen.leerBloques(mundo.id);
-				partida = new Partida({ bloques, plantilla: plantillaDe(mundo) });
+				partida = new Partida({ bloques, plantilla: plantillaDe(mundo), umbral: mundo.umbral });
+				conUmbral = !!partida.umbral;
+				umbralFuturo = !partida.umbral && plantillaDe(mundo) !== 'isla-umbral' && !!mundo.umbral;
+				leerProgreso();
 			} catch (e) {
 				estado = 'error';
 				error =
@@ -77,12 +110,13 @@
 			if (cerrado || !lienzo) return;
 
 			const tactil = matchMedia('(pointer: coarse)').matches;
+			const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 			calidad = calidadInicial(parametros.get('calidad'), localStorage.getItem('myria.calidad'), tactil);
 			try {
 				// El motor 3D llega aparte para que Mis mundos y la portada no lo descarguen. El kit
 				// 3D (pasto, nubes, piezas y texturas) llega después, ya con el jugador moviéndose.
 				const { crearEscena } = await import('#lib/juego/escena.ts');
-				escena = crearEscena(lienzo, partida, calidad);
+				escena = crearEscena(lienzo, partida, calidad, reducido);
 			} catch {
 				estado = 'error';
 				error = 'Este navegador no puede dibujar el mundo en 3D (hace falta WebGL 2).';
@@ -107,7 +141,7 @@
 				const dt = Math.min(0.1, (ahora - antes) / 1000);
 				antes = ahora;
 				if (partida && escena) {
-					if (!pausa) {
+					if (!pausa && !mochila) {
 						partida.mover(entradaDe(teclas, palanca, saltoTactil));
 						partida.avanzar(dt);
 					}
@@ -115,7 +149,9 @@
 					if (cambios.length) {
 						escena.actualizar(cambios);
 						guardarPronto();
+						leerProgreso();
 					}
+					mirarUmbral();
 					escena.dibujar(dt);
 				}
 				if (verFps && ++cuenta && ahora - desde > 1000) {
@@ -134,6 +170,8 @@
 		document.addEventListener('visibilitychange', alOcultar);
 		document.addEventListener('pointerlockchange', alCambiarCaptura);
 		addEventListener('pagehide', guardarAhora);
+		const alGirar = () => soltarDedos();
+		screen.orientation?.addEventListener('change', alGirar);
 
 		return () => {
 			cerrado = true;
@@ -142,6 +180,7 @@
 			document.removeEventListener('visibilitychange', alOcultar);
 			document.removeEventListener('pointerlockchange', alCambiarCaptura);
 			removeEventListener('pagehide', guardarAhora);
+			screen.orientation?.removeEventListener('change', alGirar);
 			guardarAhora();
 			escena?.destruir();
 		};
@@ -154,16 +193,119 @@
 		guardado = setTimeout(guardarAhora, 700);
 	}
 
+	// Una escritura a la vez; lee el estado del momento (bloques y progreso del Umbral).
+	const cola = colaDeGuardado(
+		async () => {
+			if (!partida || !almacen || !mundo) return;
+			await almacen.guardarBloques(mundo, partida.guardar(), Date.now());
+		},
+		() => avisar('No se pudo guardar. Revisa si el navegador tiene espacio.')
+	);
+
 	async function guardarAhora() {
 		clearTimeout(guardado);
-		if (!pendiente || !partida || !almacen || !mundo) return;
+		if (!pendiente) return cola.reintentar();
 		pendiente = false;
-		try {
-			await almacen.guardarBloques(mundo, partida.guardar(), Date.now());
-		} catch {
-			pendiente = true;
-			avisar('No se pudo guardar. Revisa si el navegador tiene espacio.');
+		await cola.pedir();
+	}
+
+	// --- Despierta el Umbral ---
+	function leerProgreso() {
+		const u = partida?.umbral;
+		tomadas = u ? [...u.tomadas] : [];
+		activo = !!u?.activo;
+		perdidas = partida ? partida.manzanas().filter((m) => !m.posicion).map((m) => m.lugar) : [];
+	}
+
+	let cruceVisto = false;
+	function mirarUmbral() {
+		if (!partida || !escena || !partida.umbral) return;
+		const i = pausa || mochila ? null : partida.interaccion();
+		const id = i?.id ?? null;
+		if (id !== enfoque) {
+			enfoque = id;
+			if (examen && id !== 'arco') examen = null;
 		}
+		const nueva = accionDe(id, partida.umbral);
+		if (nueva !== accion) accion = nueva;
+		escena.enfocar(id, modo === 'construir' || !tactilAhora());
+		const cerca = cercaDelArco(partida.jugador.pos);
+		if (cerca !== junto) junto = cerca;
+		if (partida.cruzoPortal && !cruceVisto) {
+			cruceVisto = true;
+			escena.umbral?.cruzar();
+			avisar('Cruzaste el Umbral');
+		}
+	}
+
+	const tactilAhora = () => matchMedia('(pointer: coarse)').matches;
+
+	function alTocar(t: Toque | null) {
+		if (!t || !partida || !mundo) return;
+		if (t.cambio) {
+			if (t.id !== 'arco') escena?.umbral?.recoger(t.id);
+			else if (t.estado.activo) escena?.umbral?.activar();
+			mundo = conProgreso(mundo, partida.umbral!);
+			pendiente = true;
+			void guardarAhora();
+			leerProgreso();
+		}
+		if (t.id === 'arco' && !t.estado.activo) {
+			const resto = pista(t.estado);
+			examen = { texto: avisoDe(t), pista: resto, vista: false };
+		} else {
+			examen = null;
+			avisar(avisoDe(t));
+		}
+	}
+
+	function apretarAccion() {
+		if (pausa || mochila || performance.now() < calmaHasta) return;
+		apretado = enfoque;
+	}
+
+	function soltarAccion() {
+		const esperado = apretado;
+		apretado = null;
+		if (!esperado || !partida || pausa || mochila) return;
+		alTocar(partida.interactuar(esperado));
+	}
+
+	function desdeMochila(id: IdUmbral) {
+		if (!partida) return;
+		alTocar(partida.desdeMochila(id));
+	}
+
+	function abrirMochila() {
+		if (estado !== 'jugando' || pausa || mochila) return;
+		mochila = true;
+		materiales = false;
+		soltarDedos();
+		leerProgreso();
+		if (document.pointerLockElement) document.exitPointerLock();
+		dialogoMochila?.showModal();
+	}
+
+	function cerrarMochila() {
+		dialogoMochila?.close();
+	}
+
+	function alCerrarMochila() {
+		mochila = false;
+		// Que el toque que cerró la mochila no recoja ni construya.
+		calmaHasta = performance.now() + 300;
+	}
+
+	/** Suelta todos los dedos y teclas (pausa, mochila, giro de pantalla, perder el foco). */
+	function soltarDedos() {
+		teclas.clear();
+		palanca = { x: 0, y: 0 };
+		perilla = { x: 0, y: 0 };
+		saltoTactil = false;
+		dedoMirada = null;
+		dedoPalanca = null;
+		dedoAccion = null;
+		apretado = null;
 	}
 
 	function avisar(texto: string) {
@@ -173,13 +315,13 @@
 	}
 
 	function poner() {
-		if (!partida || pausa) return;
+		if (!partida || pausa || mochila || performance.now() < calmaHasta) return;
 		const r = partida.poner(RANURAS[ranura].id);
 		if (!r.ok && MOTIVOS[r.motivo]) avisar(MOTIVOS[r.motivo]!);
 	}
 
 	function quitarBloque() {
-		if (!partida || pausa) return;
+		if (!partida || pausa || mochila || performance.now() < calmaHasta) return;
 		const r = partida.quitar();
 		if (!r.ok && MOTIVOS[r.motivo]) avisar(MOTIVOS[r.motivo]!);
 	}
@@ -194,10 +336,7 @@
 	function pausar() {
 		if (pausa || estado !== 'jugando') return;
 		pausa = true;
-		teclas.clear();
-		palanca = { x: 0, y: 0 };
-		perilla = { x: 0, y: 0 };
-		saltoTactil = false;
+		soltarDedos();
 		if (document.pointerLockElement) document.exitPointerLock();
 		dialogoPausa?.showModal();
 		guardarAhora();
@@ -234,6 +373,19 @@
 	function alPulsar(e: KeyboardEvent) {
 		if (estado !== 'jugando' || pausa) return;
 		if (e.target instanceof HTMLInputElement) return;
+		if (mochila) {
+			// Dentro de la mochila, B la cierra; Esc la cierra solo (el diálogo).
+			if (e.code === 'KeyB' && !e.repeat) cerrarMochila();
+			return;
+		}
+		if (e.code === 'KeyE') {
+			if (!e.repeat) apretarAccion();
+			return;
+		}
+		if (e.code === 'KeyB') {
+			if (!e.repeat) abrirMochila();
+			return;
+		}
 		if (/^[1-6]$/.test(e.key)) {
 			ranura = Number(e.key) - 1;
 			return;
@@ -250,11 +402,12 @@
 
 	function alSoltar(e: KeyboardEvent) {
 		teclas.delete(e.code);
+		if (e.code === 'KeyE') soltarAccion();
 	}
 
 	function alCambiarCaptura() {
 		const ahora = document.pointerLockElement === lienzo;
-		if (capturado && !ahora) pausar();
+		if (capturado && !ahora && !mochila) pausar();
 		capturado = ahora;
 	}
 
@@ -267,7 +420,7 @@
 	let ultimo = { x: 0, y: 0 };
 
 	function alTocarLienzo(e: PointerEvent) {
-		if (pausa) return;
+		if (pausa || mochila) return;
 		if (e.pointerType === 'mouse') {
 			if (document.pointerLockElement !== lienzo) return capturar();
 			if (e.button === 0) quitarBloque();
@@ -288,6 +441,26 @@
 
 	function alSoltarLienzo(e: PointerEvent) {
 		if (e.pointerId === dedoMirada) dedoMirada = null;
+	}
+
+	// Botón de acción (Recoger, Examinar, Activar): se revalida al soltar, por dedo.
+	function alTocarAccion(e: PointerEvent) {
+		if (dedoAccion !== null) return;
+		e.preventDefault();
+		dedoAccion = e.pointerId;
+		apretarAccion();
+	}
+
+	function alSoltarAccionTactil(e: PointerEvent) {
+		if (e.pointerId !== dedoAccion) return;
+		dedoAccion = null;
+		soltarAccion();
+	}
+
+	function alCancelarAccion(e: PointerEvent) {
+		if (e.pointerId !== dedoAccion) return;
+		dedoAccion = null;
+		apretado = null;
 	}
 
 	// Palanca del pulgar izquierdo.
@@ -327,7 +500,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={() => teclas.clear()} />
+<svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
 <svelte:document onmousemove={alMoverRaton} />
 
 <main class="juego" class:pausa>
@@ -352,9 +525,25 @@
 				<strong>{nombre}</strong>
 				<small>{estado === 'cargando' ? 'CARGANDO…' : 'ISLA UMBRAL · LOCAL'}</small>
 			</div>
-			<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar}>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
-			</button>
+			<div class="botones">
+				{#if conUmbral}
+					<button
+						type="button"
+						class="modo"
+						aria-label="Modo: {modo === 'explorar' ? 'Explorar' : 'Construir'}. Cambiar"
+						onclick={() => ((modo = modo === 'explorar' ? 'construir' : 'explorar'), (materiales = false))}
+					>
+						{modo === 'explorar' ? 'Explorar' : 'Construir'}
+					</button>
+				{/if}
+				<button type="button" class="mochila" aria-label="Mochila (B)" aria-expanded={mochila} onclick={abrirMochila}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V6a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2M5 9a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM9 13h6" /></svg>
+					{#if conUmbral}<b class="cuenta">{tomadas.length}/3</b>{/if}
+				</button>
+				<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+				</button>
+			</div>
 		</header>
 
 		<span class="mira" aria-hidden="true">
@@ -362,6 +551,24 @@
 		</span>
 
 		<p class="aviso" role="status">{aviso}</p>
+
+		{#if accion}
+			<p class="accion-pc" aria-hidden="true"><kbd>E</kbd> {accion}</p>
+		{/if}
+
+		{#if examen}
+			<div class="examen" role="status">
+				<p>{examen.texto}</p>
+				{#if examen.pista && examen.vista}
+					<p class="pista-texto">{PISTAS[examen.pista]}</p>
+				{:else if examen.pista}
+					<button type="button" onclick={() => examen && (examen = { ...examen, vista: true })}>Pista</button>
+				{/if}
+				<div class="huecos" aria-label="{tomadas.length} de 3 manzanitas">
+					{#each MANZANAS as m (m)}<i class:lleno={tomadas.includes(m)}></i>{/each}
+				</div>
+			</div>
+		{/if}
 
 		{#if fps !== null}<p class="fps">{fps} fps</p>{/if}
 
@@ -371,7 +578,7 @@
 			</p>
 		{:else}
 			<p class="pista">
-				Clic izquierdo · Quitar <span>/</span> Clic derecho · Poner <span>/</span> Esc · Pausa
+				Clic izquierdo · Quitar <span>/</span> Clic derecho · Poner <span>/</span> E · Usar <span>/</span> B · Mochila <span>/</span> Esc · Pausa
 			</p>
 		{/if}
 
@@ -390,7 +597,21 @@
 			>
 				<span style="transform: translate({perilla.x}px, {perilla.y}px)"></span>
 			</div>
-			<div class="acciones">
+			<div class="acciones" class:construir={modo === 'construir' || !conUmbral}>
+				{#if conUmbral && modo === 'explorar'}
+					<button
+						type="button"
+						class="accion"
+						class:lista={!!accion}
+						aria-label={accion ?? 'Nada que usar aquí'}
+						onpointerdown={alTocarAccion}
+						onpointerup={alSoltarAccionTactil}
+						onpointercancel={alCancelarAccion}
+						onpointerleave={alCancelarAccion}
+					>
+						{accion ?? 'Usar'}
+					</button>
+				{/if}
 				<button
 					type="button"
 					aria-label="Saltar"
@@ -401,14 +622,44 @@
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-7-7v15" /></svg>
 				</button>
-				<button type="button" aria-label="Quitar bloque" onclick={quitarBloque}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-				</button>
-				<button type="button" aria-label="Poner bloque" onclick={poner}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
-				</button>
+				{#if modo === 'construir' || !conUmbral}
+					<button type="button" aria-label="Quitar bloque" onclick={quitarBloque}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+					</button>
+					<button type="button" aria-label="Poner bloque" onclick={poner}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+					</button>
+					<button
+						type="button"
+						class="material"
+						style="--color: {RANURAS[ranura].color}"
+						aria-label="Material: {RANURAS[ranura].nombre}. Cambiar"
+						aria-expanded={materiales}
+						onclick={() => (materiales = !materiales)}
+					>
+						<i></i>
+					</button>
+				{/if}
 			</div>
 		</div>
+
+		{#if materiales}
+			<div class="cuadricula" role="group" aria-label="Elegir material">
+				{#each RANURAS as m, i (m.id)}
+					<button
+						type="button"
+						class="ranura"
+						class:activa={i === ranura}
+						style="--color: {m.color}"
+						aria-label={m.nombre}
+						aria-pressed={i === ranura}
+						onclick={() => ((ranura = i), (materiales = false))}
+					>
+						<i></i><small>{m.nombre}</small>
+					</button>
+				{/each}
+			</div>
+		{/if}
 
 		<div class="bandeja" role="group" aria-label="Material para poner">
 			{#each RANURAS as m, i (m.id)}
@@ -428,6 +679,42 @@
 		</div>
 	{/if}
 </main>
+
+<dialog bind:this={dialogoMochila} class="dialogo-mochila" aria-labelledby="mochila-titulo" onclose={alCerrarMochila}>
+	<h1 id="mochila-titulo">Mochila</h1>
+	{#if conUmbral}
+		<section class="frutas" aria-label="Manzanitas">
+			<div class="huecos grandes">
+				{#each MANZANAS as m (m)}<i class:lleno={tomadas.includes(m)} title={NOMBRES_LUGAR[m]}></i>{/each}
+			</div>
+			<p>
+				{#if activo}El portal del arco está abierto.
+				{:else if tomadas.length === 3}Manzanitas 3 / 3. Vuelve al arco.
+				{:else}Manzanitas {tomadas.length} / 3{/if}
+			</p>
+			{#each perdidas as m (m)}
+				<button type="button" onclick={() => desdeMochila(m)}>Recuperar la manzanita de {NOMBRES_LUGAR[m]}</button>
+			{/each}
+			{#if tomadas.length === 3 && !activo && junto}
+				<button type="button" class="continuar" onclick={() => desdeMochila('arco')}>Activar el arco desde aquí</button>
+			{/if}
+		</section>
+		<fieldset class="calidad modos">
+			<legend>Modo</legend>
+			{#each [['explorar', 'Explorar'], ['construir', 'Construir']] as const as [valor, texto] (valor)}
+				<label>
+					<input type="radio" name="modo" value={valor} checked={modo === valor} onchange={() => (modo = valor)} />
+					<span>{texto}</span>
+				</label>
+			{/each}
+		</fieldset>
+	{:else if umbralFuturo}
+		<p>Este mundo guarda progreso de una versión más nueva de Myria. Aquí no se cambia.</p>
+	{:else}
+		<p>Aquí no hay nada que guardar todavía.</p>
+	{/if}
+	<button type="button" class="continuar" onclick={cerrarMochila}>Cerrar</button>
+</dialog>
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
 	<h1 id="pausa-titulo">En pausa</h1>
@@ -691,20 +978,198 @@
 	}
 
 	.acciones {
+		display: flex;
+		align-items: flex-end;
+		gap: 8px;
+	}
+
+	.acciones.construir {
 		display: grid;
-		grid-template-columns: repeat(2, 44px);
-		gap: 5px;
+		grid-template-columns: repeat(2, 52px);
+		gap: 6px;
 	}
 
 	.acciones button {
 		display: grid;
 		place-items: center;
 		padding: 0;
+		min-width: 52px;
+		min-height: 52px;
 		touch-action: none;
 	}
 
-	.acciones button:first-child {
-		grid-column: 2;
+	/* La acción principal: un círculo grande al alcance del pulgar derecho. */
+	.acciones .accion {
+		width: 80px;
+		height: 80px;
+		border-radius: 50%;
+		font-weight: 700;
+		font-size: 14px;
+		opacity: 0.55;
+	}
+
+	.acciones .accion.lista {
+		opacity: 1;
+		background: #e9b23c;
+		color: #0b1422;
+		border-color: #fff3c4;
+	}
+
+	.material i,
+	.cuadricula i {
+		display: block;
+		width: 22px;
+		height: 22px;
+		border-radius: 5px;
+		background: var(--color);
+		box-shadow:
+			inset 2px 2px 0 #fff4,
+			inset -2px -2px 0 #0004;
+	}
+
+	.cuadricula {
+		position: absolute;
+		right: max(14px, env(safe-area-inset-right));
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 130px);
+		display: grid;
+		grid-template-columns: repeat(3, 64px);
+		gap: 6px;
+		padding: 8px;
+		background: #0b1422ee;
+		border: 1px solid #fff5;
+		border-radius: 16px;
+	}
+
+	.cuadricula .ranura {
+		width: 64px;
+		height: 64px;
+		display: grid;
+		gap: 2px;
+		place-items: center;
+		align-content: center;
+	}
+
+	.cuadricula small {
+		font-size: 10px;
+	}
+
+	.botones {
+		display: flex;
+		gap: 8px;
+		align-items: flex-start;
+	}
+
+	.botones .modo {
+		display: none;
+		padding: 0 12px;
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.mochila {
+		position: relative;
+		display: grid;
+		place-items: center;
+		padding: 0;
+	}
+
+	.mochila .cuenta {
+		position: absolute;
+		bottom: -6px;
+		right: -6px;
+		padding: 1px 5px;
+		border-radius: 8px;
+		background: #e9b23c;
+		color: #0b1422;
+		font-size: 10px;
+	}
+
+	.accion-pc {
+		position: absolute;
+		top: calc(50% + 24px);
+		left: 50%;
+		transform: translateX(-50%);
+		margin: 0;
+		padding: 5px 10px;
+		border-radius: 9px;
+		background: #0b1422e0;
+		font-size: 13px;
+		pointer-events: none;
+	}
+
+	kbd {
+		display: inline-block;
+		min-width: 1.4em;
+		padding: 0 4px;
+		border-radius: 4px;
+		background: #f8f0dc;
+		color: #0b1422;
+		font: 700 12px/1.4 system-ui, sans-serif;
+		text-align: center;
+	}
+
+	.examen {
+		position: absolute;
+		left: 50%;
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 110px);
+		transform: translateX(-50%);
+		max-width: min(320px, calc(100% - 28px));
+		padding: 10px 14px;
+		border-radius: 14px;
+		background: #0b1422f0;
+		border: 1px solid #d6e4f059;
+		text-align: center;
+	}
+
+	.examen p {
+		margin: 0 0 8px;
+	}
+
+	.examen button {
+		padding: 0 14px;
+		margin-bottom: 8px;
+	}
+
+	.pista-texto {
+		color: #e2b95e;
+	}
+
+	.huecos {
+		display: flex;
+		gap: 8px;
+		justify-content: center;
+	}
+
+	.huecos i {
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: #4a3f52;
+		border: 2px solid #d9c7a3;
+	}
+
+	.huecos i.lleno {
+		background: #e9b23c;
+	}
+
+	.huecos.grandes i {
+		width: 26px;
+		height: 26px;
+	}
+
+	.frutas {
+		margin: 12px 0;
+		display: grid;
+		gap: 8px;
+	}
+
+	.frutas p {
+		margin: 0;
+		text-align: center;
+	}
+
+	.frutas button {
+		padding: 0 12px;
 	}
 
 	dialog {
@@ -852,7 +1317,7 @@
 			position: absolute;
 			left: max(14px, env(safe-area-inset-left));
 			right: max(14px, env(safe-area-inset-right));
-			bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px);
+			bottom: max(16px, env(safe-area-inset-bottom));
 			justify-content: space-between;
 			align-items: flex-end;
 			pointer-events: none;
@@ -862,8 +1327,14 @@
 			pointer-events: auto;
 		}
 
-		.bandeja {
-			bottom: max(12px, env(safe-area-inset-bottom));
+		/* En el celular el material se elige con su botón, en una cuadrícula: sin barra abajo. */
+		.bandeja,
+		.accion-pc {
+			display: none;
+		}
+
+		.botones .modo {
+			display: block;
 		}
 
 		.ranura {
