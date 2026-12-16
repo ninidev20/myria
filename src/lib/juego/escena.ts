@@ -10,7 +10,18 @@
 // Kit 3D v1 de Arais: luz de atardecer con sol a la derecha (39° al este del norte, 19° de
 // altura), relleno lila, niebla lineal solo en la geometría y sombras suaves cercanas.
 import * as THREE from 'three';
-import { claveSector, JUGADOR, type Colocacion, type DecoradoClasico, type DecoradoKit, type IdUmbral, type Partida } from '@myria/nucleo';
+import {
+	claveSector,
+	type Colocacion,
+	type DecoradoClasico,
+	type DecoradoKit,
+	type IdUmbral,
+	type Partida,
+	type Previa
+} from '@myria/nucleo';
+import { crearAvatar } from './avatar';
+import { distanciaMeta, opacidadAvatar, pivote, posicionDeCamara, suavizarDistancia, TERCERA } from './camara';
+import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
@@ -36,6 +47,15 @@ export type Escena = {
 	umbral?: EscenaUmbral;
 	/** Lo del Umbral que se mira, y si se está construyendo (muestra el contorno del bloque). */
 	enfocar(id: IdUmbral | null, construir: boolean): void;
+	/** Primera persona (cámara en los ojos) o tercera (detrás del avatar). No mueve al jugador. */
+	vista(v: Vista): void;
+	/**
+	 * Por dónde apunta el cursor libre, en coordenadas de pantalla normalizadas (-1 a 1), o null
+	 * para la mira fija del centro. La partida recibe el rayo de la cámara por ese punto.
+	 */
+	apuntar(cursor: { x: number; y: number } | null): void;
+	/** Lo que muestra el bloque fantasma ahora (la misma elección que usará poner). */
+	seleccion(): Previa | null;
 	destruir(): void;
 };
 
@@ -283,6 +303,57 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	contorno.visible = false;
 	escena.add(contorno);
 
+	// Cara apuntada: un marco sobre la cara real que se toca (por ahí sale el bloque nuevo).
+	const marcoCara = new THREE.LineSegments(
+		guardar(new THREE.EdgesGeometry(guardar(new THREE.PlaneGeometry(0.86, 0.86)))),
+		guardar(new THREE.LineBasicMaterial({ color: LUZ.seleccion, fog: false }))
+	);
+	marcoCara.visible = false;
+	escena.add(marcoCara);
+
+	// Bloque fantasma: válido con relleno suave y borde continuo; no válido con borde a rayas y
+	// una cruz (se distingue sin color, también en el celular).
+	const cajaFantasma = guardar(new THREE.BoxGeometry(0.98, 0.98, 0.98));
+	const fantasma = new THREE.Group();
+	const rellenoFantasma = new THREE.Mesh(
+		cajaFantasma,
+		guardar(new THREE.MeshBasicMaterial({ color: LUZ.seleccion, transparent: true, opacity: 0.22, depthWrite: false, fog: false }))
+	);
+	const bordeValido = new THREE.LineSegments(
+		guardar(new THREE.EdgesGeometry(cajaFantasma)),
+		guardar(new THREE.LineBasicMaterial({ color: LUZ.seleccion, fog: false }))
+	);
+	const bordeNoValido = new THREE.LineSegments(
+		guardar(new THREE.EdgesGeometry(cajaFantasma)),
+		guardar(new THREE.LineDashedMaterial({ color: '#FF8A7A', dashSize: 0.12, gapSize: 0.1, fog: false }))
+	);
+	bordeNoValido.computeLineDistances();
+	const cruz = new THREE.LineSegments(
+		guardar(
+			new THREE.BufferGeometry().setFromPoints([
+				new THREE.Vector3(-0.49, -0.49, -0.49),
+				new THREE.Vector3(0.49, 0.49, 0.49),
+				new THREE.Vector3(0.49, -0.49, -0.49),
+				new THREE.Vector3(-0.49, 0.49, 0.49)
+			])
+		),
+		guardar(new THREE.LineBasicMaterial({ color: '#FF8A7A', fog: false }))
+	);
+	fantasma.add(rellenoFantasma, bordeValido, bordeNoValido, cruz);
+	fantasma.visible = false;
+	escena.add(fantasma);
+	let previaActual: Previa | null = null;
+
+	// Avatar propio (solo en tercera persona) y estado de la cámara.
+	const avatar = crearAvatar();
+	avatar.objeto.visible = false;
+	escena.add(avatar.objeto);
+	let vistaActual: Vista = 'primera';
+	let distanciaCamara: number = TERCERA.minima;
+	let cursor: { x: number; y: number } | null = null;
+	const lanzador = new THREE.Raycaster();
+	const centro0 = new THREE.Vector2();
+
 	// --- Perfil de calidad: lo que no hay que descargar se aplica ya. ---
 	let ancho = 1;
 	let alto = 1;
@@ -453,6 +524,18 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			construir = enConstruir;
 			umbral?.enfocar(id);
 		},
+		vista(v) {
+			if (v === vistaActual) return;
+			vistaActual = v;
+			// Al pasar a tercera, la cámara sale de la cabeza y se aleja suave.
+			distanciaCamara = TERCERA.minima;
+		},
+		apuntar(c) {
+			cursor = c;
+		},
+		seleccion() {
+			return previaActual;
+		},
 		actualizar(lista) {
 			if (lista.length) umbral?.refrescar();
 			for (const clave of lista) {
@@ -465,18 +548,56 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			tiempo += dt;
 			const ojos = partida.ojos();
 			ojosY = ojos.y - ojosY > 2 || ojosY - ojos.y > 0.01 ? ojos.y : ojosY + (ojos.y - ojosY) * Math.min(1, dt * 14);
-			camara.position.set(ojos.x, ojosY, ojos.z);
 			camara.rotation.set(partida.inclinacion, partida.giro, 0);
+			const tercera = vistaActual === 'tercera';
+			if (tercera) {
+				const solidos = { terreno: partida.terreno, obstaculos: partida.plantilla.obstaculos };
+				const dir = partida.direccion();
+				const desde = pivote({ x: ojos.x, y: ojosY, z: ojos.z }, solidos);
+				distanciaCamara = suavizarDistancia(distanciaCamara, distanciaMeta(desde, dir, solidos), dt);
+				const c = posicionDeCamara(desde, dir, distanciaCamara);
+				camara.position.set(c.x, c.y, c.z);
+				avatar.colocar(partida.jugador.pos, partida.giro, partida.agachado);
+				avatar.opacidad(opacidadAvatar(distanciaCamara));
+			} else {
+				camara.position.set(ojos.x, ojosY, ojos.z);
+			}
+			avatar.objeto.visible = tercera;
+			camara.updateMatrixWorld();
 
-			const obj = construir && !enfoque ? partida.objetivo() : null;
+			// Apuntar: en primera con mira fija, desde los ojos (lo de siempre); si no, el rayo de
+			// la cámara por la mira o por el cursor. La partida valida alcance y vista desde los ojos.
+			if (!tercera && !cursor) partida.apuntarCon(null);
+			else {
+				lanzador.setFromCamera(cursor ? centro0.set(cursor.x, cursor.y) : centro0.set(0, 0), camara);
+				const { origin: o, direction: d } = lanzador.ray;
+				partida.apuntarCon({ origen: { x: o.x, y: o.y, z: o.z }, dir: { x: d.x, y: d.y, z: d.z } });
+			}
+
+			previaActual = construir && !enfoque ? partida.previa() : null;
+			const obj = previaActual?.objetivo ?? null;
 			contorno.visible = !!obj;
-			if (obj) contorno.position.set(obj.celda[0] + 0.5, obj.celda[1] + 0.5, obj.celda[2] + 0.5);
+			marcoCara.visible = !!obj;
+			fantasma.visible = !!previaActual && previaActual.motivo !== 'fuera';
+			if (obj) {
+				contorno.position.set(obj.celda[0] + 0.5, obj.celda[1] + 0.5, obj.celda[2] + 0.5);
+				const [nx, ny, nz] = obj.normal;
+				marcoCara.position.set(obj.celda[0] + 0.5 + nx * 0.505, obj.celda[1] + 0.5 + ny * 0.505, obj.celda[2] + 0.5 + nz * 0.505);
+				marcoCara.lookAt(marcoCara.position.x + nx, marcoCara.position.y + ny, marcoCara.position.z + nz);
+			}
+			if (previaActual) {
+				const [x, y, z] = previaActual.celda;
+				fantasma.position.set(x + 0.5, y + 0.5, z + 0.5);
+				rellenoFantasma.visible = previaActual.valido;
+				bordeValido.visible = previaActual.valido;
+				bordeNoValido.visible = !previaActual.valido;
+				cruz.visible = !previaActual.valido;
+			}
 
 			cielo.position.copy(camara.position);
 			cieloUniforms.tiempo.value = tiempo;
 			viento.tiempo.value = tiempo;
-			viento.jugador.value.set(ojos.x, ojos.y - JUGADOR.ojos, ojos.z);
-			camara.updateMatrixWorld();
+			viento.jugador.value.set(ojos.x, partida.jugador.pos.y, ojos.z);
 			nubes?.animar(tiempo, camara);
 			for (const a of animar) a(tiempo);
 			umbral?.animar(tiempo, dt, camara);
@@ -505,6 +626,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		destruir() {
 			cerrada = true;
 			umbral?.dispose();
+			avatar.dispose();
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
 			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
 			nubes?.dispose();

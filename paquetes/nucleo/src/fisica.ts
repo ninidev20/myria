@@ -1,5 +1,11 @@
 // Física del jugador: una caja que cae, salta, choca con los bloques y sube sola un escalón
 // de un bloque al caminar (así el camino de la isla se recorre sin saltar).
+//
+// Agacharse (paquete de controles de Arais): el cuerpo baja a 1,5 de alto, camina más lento y,
+// si estaba en el suelo, no sale al vacío: cada paso lateral se recorta antes de quedarse sin
+// apoyo bajo la huella. Bajar un escalón de un bloque sigue permitido, saltar también, y quien ya
+// estaba cayendo sigue cayendo: no es vuelo ni teletransporte. Al dejar de agacharse bajo un techo
+// bajo, sigue agachado hasta que hay espacio.
 import { cajaDeCelda, seTocan, type Caja, type Vec3 } from './caja';
 import type { Terreno } from './terreno';
 
@@ -12,8 +18,14 @@ export const JUGADOR = {
 	gravedad: 30,
 	caidaMaxima: 50,
 	/** Lo más alto que sube caminando, sin saltar. */
-	escalon: 1
+	escalon: 1,
+	altoAgachado: 1.5,
+	ojosAgachado: 1.27,
+	velocidadAgachado: 1.6
 } as const;
+
+/** Cuánto se recorta un paso cada vez que se queda sin apoyo (agachado). */
+const RECORTE = 0.02;
 
 const PASO = 1 / 120;
 const EPS = 1e-4;
@@ -23,6 +35,8 @@ export type Cuerpo = {
 	pos: Vec3;
 	vel: Vec3;
 	enSuelo: boolean;
+	/** Agachado: más bajo, más lento y protegido del borde. */
+	agachado?: boolean;
 };
 
 /** Lo que el jugador quiere hacer en este momento. */
@@ -34,17 +48,22 @@ export type Entrada = {
 	saltar: boolean;
 	/** Hacia dónde mira, en radianes alrededor del eje vertical (0 = norte, −z). */
 	giro: number;
+	/** Quiere agacharse (Shift o el botón táctil). */
+	agachar?: boolean;
 };
 
 export const ENTRADA_QUIETA: Entrada = { adelante: 0, derecha: 0, saltar: false, giro: 0 };
 
 export type Solidos = { terreno: Terreno; obstaculos: readonly Caja[] };
 
-export function cajaDelCuerpo(pos: Vec3): Caja {
+export const altoDe = (cuerpo: Pick<Cuerpo, 'agachado'>) => (cuerpo.agachado ? JUGADOR.altoAgachado : JUGADOR.alto);
+export const ojosDe = (cuerpo: Pick<Cuerpo, 'agachado'>) => (cuerpo.agachado ? JUGADOR.ojosAgachado : JUGADOR.ojos);
+
+export function cajaDelCuerpo(pos: Vec3, alto: number = JUGADOR.alto): Caja {
 	const m = JUGADOR.ancho / 2;
 	return {
 		min: { x: pos.x - m, y: pos.y, z: pos.z - m },
-		max: { x: pos.x + m, y: pos.y + JUGADOR.alto, z: pos.z + m }
+		max: { x: pos.x + m, y: pos.y + alto, z: pos.z + m }
 	};
 }
 
@@ -59,7 +78,21 @@ function chocaCon(c: Caja, mundo: Solidos): Caja[] {
 	return hits;
 }
 
-export const estaLibre = (pos: Vec3, mundo: Solidos) => chocaCon(cajaDelCuerpo(pos), mundo).length === 0;
+export const estaLibre = (pos: Vec3, mundo: Solidos, alto: number = JUGADOR.alto) =>
+	chocaCon(cajaDelCuerpo(pos, alto), mundo).length === 0;
+
+/**
+ * Hay suelo bajo alguna parte de la huella, a no más de un escalón de los pies. Sirve para el
+ * borde: agachado se puede bajar un escalón, pero no salir al vacío.
+ */
+export function haySoporte(pos: Vec3, mundo: Solidos): boolean {
+	const m = JUGADOR.ancho / 2;
+	const bajo: Caja = {
+		min: { x: pos.x - m, y: pos.y - JUGADOR.escalon - 0.02, z: pos.z - m },
+		max: { x: pos.x + m, y: pos.y + EPS * 2, z: pos.z + m }
+	};
+	return chocaCon(bajo, mundo).length > 0;
+}
 
 /** Avanza el cuerpo `dt` segundos. */
 export function avanzar(cuerpo: Cuerpo, entrada: Entrada, dt: number, mundo: Solidos): void {
@@ -72,6 +105,11 @@ export function avanzar(cuerpo: Cuerpo, entrada: Entrada, dt: number, mundo: Sol
 }
 
 function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
+	// Agacharse es inmediato; levantarse, solo si cabe de pie.
+	if (entrada.agachar) cuerpo.agachado = true;
+	else if (cuerpo.agachado && estaLibre(cuerpo.pos, mundo, JUGADOR.alto)) cuerpo.agachado = false;
+	const velocidad = cuerpo.agachado ? JUGADOR.velocidadAgachado : JUGADOR.velocidad;
+
 	// Dirección en el suelo según hacia dónde mira.
 	const sen = Math.sin(entrada.giro);
 	const cos = Math.cos(entrada.giro);
@@ -82,8 +120,8 @@ function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
 		ax /= largo;
 		az /= largo;
 	}
-	cuerpo.vel.x = ax * JUGADOR.velocidad;
-	cuerpo.vel.z = az * JUGADOR.velocidad;
+	cuerpo.vel.x = ax * velocidad;
+	cuerpo.vel.z = az * velocidad;
 
 	if (entrada.saltar && cuerpo.enSuelo) {
 		cuerpo.vel.y = JUGADOR.salto;
@@ -92,30 +130,42 @@ function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
 	cuerpo.vel.y = Math.max(cuerpo.vel.y - JUGADOR.gravedad * h, -JUGADOR.caidaMaxima);
 
 	const estabaEnSuelo = cuerpo.enSuelo;
+	// La protección del borde vale solo si estaba apoyado y no acaba de saltar.
+	const borde = !!cuerpo.agachado && estabaEnSuelo && cuerpo.vel.y <= 0;
 	moverVertical(cuerpo, cuerpo.vel.y * h, mundo);
-	moverHorizontal(cuerpo, 'x', cuerpo.vel.x * h, mundo, estabaEnSuelo);
-	moverHorizontal(cuerpo, 'z', cuerpo.vel.z * h, mundo, estabaEnSuelo);
+	const apoyado = estabaEnSuelo || cuerpo.enSuelo;
+	moverHorizontal(cuerpo, 'x', cuerpo.vel.x * h, mundo, apoyado, borde);
+	moverHorizontal(cuerpo, 'z', cuerpo.vel.z * h, mundo, apoyado, borde);
 }
 
 function moverVertical(cuerpo: Cuerpo, dy: number, mundo: Solidos) {
 	cuerpo.pos.y += dy;
-	const hits = chocaCon(cajaDelCuerpo(cuerpo.pos), mundo);
+	const alto = altoDe(cuerpo);
+	const hits = chocaCon(cajaDelCuerpo(cuerpo.pos, alto), mundo);
 	cuerpo.enSuelo = false;
 	if (!hits.length) return;
 	if (dy < 0) {
 		cuerpo.pos.y = Math.max(...hits.map((c) => c.max.y));
 		cuerpo.enSuelo = true;
 	} else {
-		cuerpo.pos.y = Math.min(...hits.map((c) => c.min.y)) - JUGADOR.alto;
+		cuerpo.pos.y = Math.min(...hits.map((c) => c.min.y)) - alto;
 	}
 	cuerpo.vel.y = 0;
 }
 
-function moverHorizontal(cuerpo: Cuerpo, eje: 'x' | 'z', d: number, mundo: Solidos, enSuelo: boolean) {
+function moverHorizontal(cuerpo: Cuerpo, eje: 'x' | 'z', d: number, mundo: Solidos, enSuelo: boolean, borde = false) {
 	if (d === 0) return;
+	if (borde && haySoporte(cuerpo.pos, mundo)) {
+		// Recorta el paso hasta que la huella siga apoyada (si ya no lo estaba, no se corrige nada).
+		const signo = Math.sign(d);
+		while (d !== 0 && !haySoporte({ ...cuerpo.pos, [eje]: cuerpo.pos[eje] + d }, mundo))
+			d = Math.abs(d) <= RECORTE ? 0 : d - signo * RECORTE;
+		if (d === 0) return;
+	}
+	const alto = altoDe(cuerpo);
 	const antes = cuerpo.pos[eje];
 	cuerpo.pos[eje] += d;
-	const hits = chocaCon(cajaDelCuerpo(cuerpo.pos), mundo);
+	const hits = chocaCon(cajaDelCuerpo(cuerpo.pos, alto), mundo);
 	if (!hits.length) return;
 
 	// Subir un escalón: si lo que estorba no pasa de un bloque y arriba hay espacio.
@@ -124,7 +174,7 @@ function moverHorizontal(cuerpo: Cuerpo, eje: 'x' | 'z', d: number, mundo: Solid
 		const subir = tope - cuerpo.pos.y;
 		if (subir > 0 && subir <= JUGADOR.escalon + EPS) {
 			const arriba = { ...cuerpo.pos, y: tope };
-			if (estaLibre(arriba, mundo)) {
+			if (estaLibre(arriba, mundo, alto)) {
 				cuerpo.pos.y = tope;
 				cuerpo.enSuelo = true;
 				return;

@@ -7,7 +7,7 @@ const quieta = { x: 0, y: 0 };
 
 describe('controles', () => {
 	test('WASD y flechas mueven; en diagonal no se va más rápido', () => {
-		expect(entradaDe(new Set(['KeyW']), quieta, false)).toEqual({ adelante: 1, derecha: 0, saltar: false });
+		expect(entradaDe(new Set(['KeyW']), quieta, false)).toEqual({ adelante: 1, derecha: 0, saltar: false, agachar: false });
 		expect(entradaDe(new Set(['ArrowLeft']), quieta, false).derecha).toBe(-1);
 		const diagonal = entradaDe(new Set(['KeyW', 'KeyD']), quieta, false);
 		expect(Math.hypot(diagonal.adelante, diagonal.derecha)).toBeCloseTo(1);
@@ -17,6 +17,13 @@ describe('controles', () => {
 	test('Espacio o el botón táctil saltan', () => {
 		expect(entradaDe(new Set(['Space']), quieta, false).saltar).toBe(true);
 		expect(entradaDe(new Set(), quieta, true).saltar).toBe(true);
+	});
+
+	test('Shift o el botón táctil agachan', () => {
+		expect(entradaDe(new Set(['ShiftLeft']), quieta, false).agachar).toBe(true);
+		expect(entradaDe(new Set(['ShiftRight', 'KeyW']), quieta, false)).toEqual({ adelante: 1, derecha: 0, saltar: false, agachar: true });
+		expect(entradaDe(new Set(), quieta, false, true).agachar).toBe(true);
+		expect(entradaDe(new Set(), quieta, false).agachar).toBe(false);
 	});
 
 	test('la palanca: arriba es adelante, tope en el borde y zona muerta al centro', () => {
