@@ -136,20 +136,23 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	relleno.target.position.copy(centro);
 	relleno.position.copy(centro).addScaledVector(LUZ.relleno.hacia, 40);
 
-	// --- Materiales: uno por superficie del kit, compartidos por todos los sectores. ---
-	const superficies = new Map<Superficie, Triplanar>();
+	// --- Materiales: uno por superficie del kit, compartidos por todos los sectores, y su copia
+	// «cubierta» para el piso bajo losas, peldaños y poza (se dibuja un poco hacia atrás). ---
+	const superficies = new Map<Superficie, Triplanar[]>();
 	for (const s of SUPERFICIES) {
 		const m = MATERIALES_KIT[s];
-		const t = materialTriplanar({ color: m.color, aspereza: m.aspereza, escalaRelieve: m.relieve, eje: 'dominante', ao: true, bisel: true });
-		superficies.set(s, t);
-		guardar(t.material);
+		const par = [false, true].map((atras) =>
+			materialTriplanar({ color: m.color, aspereza: m.aspereza, escalaRelieve: m.relieve, eje: 'dominante', ao: true, bisel: true, atras })
+		);
+		for (const t of par) guardar(t.material);
+		superficies.set(s, par);
 	}
-	const listaOpaca = SUPERFICIES.map((s) => superficies.get(s)!.material);
+	const listaOpaca = [0, 1].flatMap((i) => SUPERFICIES.map((s) => superficies.get(s)![i].material));
 	const kitAgua = MATERIALES_KIT['agua-turquesa'];
 	const aguaBloque = materialTriplanar({ color: kitAgua.color, aspereza: kitAgua.aspereza, escalaRelieve: kitAgua.relieve, eje: 'dominante', ao: true, bisel: true });
 	Object.assign(aguaBloque.material, { transparent: true, opacity: 0.55, depthWrite: false });
 	guardar(aguaBloque.material);
-	const listaVidrio = SUPERFICIES.map(() => aguaBloque.material);
+	const listaVidrio = listaOpaca.map(() => aguaBloque.material);
 
 	// Piedra de las piezas (losas, bordes, arco, rocas): misma textura, mezcla de tres proyecciones.
 	const piedras = new Map<string, Triplanar>();
@@ -172,7 +175,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		g.setAttribute('color', new THREE.BufferAttribute(m.colores, 3));
 		g.setAttribute('bisel', new THREE.BufferAttribute(m.bisel, 3));
 		g.setIndex(new THREE.BufferAttribute(m.indices, 1));
-		for (const gr of m.grupos) g.addGroup(gr.inicio, gr.cuenta, gr.superficie);
+		for (const gr of m.grupos) g.addGroup(gr.inicio, gr.cuenta, gr.superficie + (gr.cubierta ? SUPERFICIES.length : 0));
 		g.computeBoundingSphere();
 		return g;
 	}
@@ -332,7 +335,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				SUPERFICIES.map(async (s) => {
 					const t = await textura(`texturas/${s}-albedo-${p.texturas}.webp`, true);
 					if (cerrada || p !== perfil) return;
-					superficies.get(s)!.albedo(t, '#ffffff');
+					for (const tri of superficies.get(s)!) tri.albedo(t, '#ffffff');
 					if (s === 'agua-turquesa') {
 						aguaBloque.albedo(t, '#ffffff');
 						agua?.albedo(t);
@@ -351,7 +354,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				SUPERFICIES.map(async (s) => {
 					const t = p.relieve ? await textura(`texturas/${s}-normal-${p.texturas}.webp`, false) : null;
 					if (cerrada || p !== perfil) return;
-					superficies.get(s)!.relieve(t);
+					for (const tri of superficies.get(s)!) tri.relieve(t);
 					if (s === 'agua-turquesa') {
 						aguaBloque.relieve(t);
 						agua?.relieve(t);
