@@ -3,10 +3,10 @@
 import { esMaterial } from './bloques';
 import { cajaDeCelda, seTocan, type Vec3 } from './caja';
 import { codificar, decodificar } from './codigo';
-import { avanzar, cajaDelCuerpo, ENTRADA_QUIETA, JUGADOR, type Cuerpo, type Entrada } from './fisica';
+import { altoDe, avanzar, cajaDelCuerpo, ENTRADA_QUIETA, ojosDe, type Cuerpo, type Entrada } from './fisica';
 import { islaUmbral, type Plantilla } from './isla-umbral';
 import { CLAVE_KIT, islaUmbralKit } from './isla-umbral-kit';
-import { apuntar, type Objetivo } from './rayo';
+import { apuntar, apuntarDesde, celdaVecina, type Objetivo, type Rayo } from './rayo';
 import { claveSector, sectorDe, type Terreno } from './terreno';
 import {
 	cercaDelArco,
@@ -23,8 +23,19 @@ import {
 	type Lugar
 } from './umbral';
 
-export type Motivo = 'sin-objetivo' | 'jugador' | 'obstaculo' | 'ocupado' | 'fuera' | 'protegido' | 'material';
+export type Motivo = 'sin-objetivo' | 'jugador' | 'obstaculo' | 'ocupado' | 'fuera' | 'protegido' | 'material' | 'bloqueado';
 export type Resultado = { ok: true; celda: [number, number, number] } | { ok: false; motivo: Motivo };
+
+/** Lo que se ve antes de poner: la cara apuntada, la celda del bloque fantasma y si vale. */
+export type Previa = {
+	objetivo: Objetivo;
+	celda: [number, number, number];
+	valido: boolean;
+	motivo?: Motivo;
+};
+
+/** Quién decide si una celda se puede cambiar (un juego puede prohibir editar fuera de una parcela). */
+export type PermisoEdicion = (x: number, y: number, z: number, accion: 'poner' | 'quitar') => boolean;
 
 export type OpcionesPartida = {
 	/** Bloques guardados (de `guardar()`); sin ellos, el mundo empieza como la plantilla. */
@@ -33,6 +44,10 @@ export type OpcionesPartida = {
 	plantilla?: string;
 	/** Progreso de «Despierta el Umbral» guardado con el mundo (dato versionado; ausente = inicial). */
 	umbral?: unknown;
+	/** Plantilla ya armada (los juegos del catálogo); tiene prioridad sobre `plantilla`. */
+	armada?: Plantilla;
+	/** Si se puede poner o quitar en una celda; sin él, todo lo del área de la plantilla. */
+	permiso?: PermisoEdicion;
 };
 
 /** Resultado de tocar algo del Umbral. `cambio` dice si hay que guardar. */
@@ -66,13 +81,18 @@ export class Partida {
 	/** Ya cruzó el portal encendido en esta sesión (el efecto se ve una vez). */
 	cruzoPortal = false;
 
+	/** Rayo con el que se apunta (cámara en tercera persona o cursor libre); null = desde los ojos. */
+	rayo: Rayo | null = null;
+	permiso: PermisoEdicion | undefined;
+
 	private entrada: Entrada = { ...ENTRADA_QUIETA };
 	private sucios = new Set<string>();
 
 	constructor(opciones: OpcionesPartida = {}) {
-		const crear = PLANTILLAS[opciones.plantilla ?? PLANTILLA_NUEVA];
+		const crear = opciones.armada ? () => opciones.armada! : PLANTILLAS[opciones.plantilla ?? PLANTILLA_NUEVA];
 		if (!crear) throw new PlantillaDesconocida(`Plantilla desconocida: ${opciones.plantilla}`);
 		this.plantilla = crear();
+		this.permiso = opciones.permiso;
 		this.terreno = opciones.bloques ? decodificar(opciones.bloques) : this.plantilla.terreno;
 		this.jugador = { pos: { ...this.plantilla.inicio }, vel: { x: 0, y: 0, z: 0 }, enSuelo: false };
 		this.giro = this.plantilla.mirada;
@@ -102,15 +122,25 @@ export class Partida {
 		this.jugador.pos = { ...this.plantilla.inicio };
 		this.jugador.vel = { x: 0, y: 0, z: 0 };
 		this.jugador.enSuelo = false;
+		this.jugador.agachado = false;
 		this.giro = this.plantilla.mirada;
 		this.inclinacion = 0;
 		this.entrada.giro = this.giro;
 		this.caidas++;
 	}
 
+	get agachado(): boolean {
+		return !!this.jugador.agachado;
+	}
+
 	ojos(): Vec3 {
 		const p = this.jugador.pos;
-		return { x: p.x, y: p.y + JUGADOR.ojos, z: p.z };
+		return { x: p.x, y: p.y + ojosDe(this.jugador), z: p.z };
+	}
+
+	/** Apuntar con otro rayo (tercera persona o cursor libre), o null para volver a los ojos. */
+	apuntarCon(rayo: Rayo | null): void {
+		this.rayo = rayo;
 	}
 
 	direccion(): Vec3 {
@@ -118,24 +148,41 @@ export class Partida {
 		return { x: -Math.sin(this.giro) * c, y: Math.sin(this.inclinacion), z: -Math.cos(this.giro) * c };
 	}
 
+	/** La cara a la que se apunta. La misma elección alimenta el bloque fantasma y la acción. */
 	objetivo(): Objetivo | null {
-		return apuntar(this.ojos(), this.direccion(), this.terreno, this.plantilla.obstaculos);
+		const obst = this.plantilla.obstaculos;
+		if (this.rayo) return apuntarDesde(this.rayo, this.ojos(), this.terreno, obst);
+		return apuntar(this.ojos(), this.direccion(), this.terreno, obst);
+	}
+
+	/** Dónde iría el bloque y si se puede poner ahí, sin ponerlo. */
+	previa(): Previa | null {
+		const obj = this.objetivo();
+		if (!obj) return null;
+		const celda = celdaVecina(obj);
+		const motivo = this.motivoParaPoner(...celda);
+		return motivo ? { objetivo: obj, celda, valido: false, motivo } : { objetivo: obj, celda, valido: true };
 	}
 
 	poner(material: number): Resultado {
 		if (!esMaterial(material)) return { ok: false, motivo: 'material' };
-		const obj = this.objetivo();
-		if (!obj) return { ok: false, motivo: 'sin-objetivo' };
-		const [x, y, z] = [0, 1, 2].map((i) => obj.celda[i] + obj.normal[i]) as [number, number, number];
+		const p = this.previa();
+		if (!p) return { ok: false, motivo: 'sin-objetivo' };
+		if (!p.valido) return { ok: false, motivo: p.motivo! };
+		this.cambiar(...p.celda, material);
+		return { ok: true, celda: p.celda };
+	}
+
+	/** Por qué no cabe un bloque en esa celda, o null si cabe. */
+	motivoParaPoner(x: number, y: number, z: number): Motivo | null {
 		const celda = cajaDeCelda(x, y, z);
 		const area = this.plantilla.area;
-		if (x < area.min.x || y < area.min.y || z < area.min.z || x >= area.max.x || y >= area.max.y || z >= area.max.z)
-			return { ok: false, motivo: 'fuera' };
-		if (this.terreno.esSolido(x, y, z)) return { ok: false, motivo: 'ocupado' };
-		if (seTocan(celda, cajaDelCuerpo(this.jugador.pos), 1e-3)) return { ok: false, motivo: 'jugador' };
-		if (this.plantilla.obstaculos.some((o) => seTocan(celda, o))) return { ok: false, motivo: 'obstaculo' };
-		this.cambiar(x, y, z, material);
-		return { ok: true, celda: [x, y, z] };
+		if (x < area.min.x || y < area.min.y || z < area.min.z || x >= area.max.x || y >= area.max.y || z >= area.max.z) return 'fuera';
+		if (this.permiso && !this.permiso(x, y, z, 'poner')) return 'bloqueado';
+		if (this.terreno.esSolido(x, y, z)) return 'ocupado';
+		if (seTocan(celda, cajaDelCuerpo(this.jugador.pos, altoDe(this.jugador)), 1e-3)) return 'jugador';
+		if (this.plantilla.obstaculos.some((o) => seTocan(celda, o))) return 'obstaculo';
+		return null;
 	}
 
 	quitar(): Resultado {
@@ -143,8 +190,14 @@ export class Partida {
 		if (!obj) return { ok: false, motivo: 'sin-objetivo' };
 		const [x, y, z] = obj.celda;
 		if (this.plantilla.protegidas.has(`${x},${y},${z}`)) return { ok: false, motivo: 'protegido' };
+		if (this.permiso && !this.permiso(x, y, z, 'quitar')) return { ok: false, motivo: 'bloqueado' };
 		this.cambiar(x, y, z, 0);
 		return { ok: true, celda: [x, y, z] };
+	}
+
+	/** Cambia una celda que ya validó otro (el anfitrión de una sala). */
+	aplicarCelda(x: number, y: number, z: number, valor: number): void {
+		if (this.terreno.leer(x, y, z) !== valor) this.cambiar(x, y, z, valor);
 	}
 
 	/** Lo del Umbral que se puede tocar ahora (manzanita o arco), o null. */

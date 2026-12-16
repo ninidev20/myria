@@ -54,6 +54,24 @@ _Evitar_: servidor central, la nube
 El servicio de pago opcional que mantiene un mundo disponible 24/7 en el servicio oficial.
 _Evitar_: plan premium, suscripción
 
+## Controles
+
+**Vista**:
+Primera persona (la cámara en los ojos) o tercera persona (la cámara detrás del avatar); es un ajuste del dispositivo, no del mundo.
+_Evitar_: cámara, perspectiva (para el ajuste)
+
+**Puntero**:
+Mira fija (se captura el ratón y se apunta con el centro) o cursor libre (se apunta con el ratón y arrastrar con clic derecho gira); se elige aparte de la vista.
+_Evitar_: modo ratón
+
+**Borde seguro**:
+Agachado en suelo firme, caminar no te tira del borde; bajar un escalón o saltar sigue valiendo.
+_Evitar_: anti-caída
+
+**Bloque fantasma**:
+La vista previa de dónde iría el bloque; la misma elección que usa poner, con aviso de por qué no cabe.
+_Evitar_: cursor de bloque
+
 ## Contenido
 
 **Mundo**:

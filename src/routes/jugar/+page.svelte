@@ -18,6 +18,15 @@
 		type Modo,
 		type Palanca
 	} from '#lib/juego/controles.ts';
+	import { GestoDerecho } from '#lib/juego/gesto.ts';
+	import {
+		guardarPreferencias,
+		leerPreferencias,
+		otraVista,
+		otroPuntero,
+		type Puntero,
+		type Vista
+	} from '#lib/juego/preferencias.ts';
 	import { colaDeGuardado } from '#lib/mundos/guardado.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
 	import { conProgreso, plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
@@ -28,7 +37,15 @@
 		obstaculo: 'Ahí ya hay algo de la isla: no cabe un bloque.',
 		ocupado: 'Ese lugar ya tiene un bloque.',
 		fuera: 'Ese lugar queda fuera de la isla.',
-		protegido: 'El camino de inicio no se puede quitar.'
+		protegido: 'El camino de inicio no se puede quitar.',
+		bloqueado: 'Aquí no se puede construir.'
+	};
+	/** Por qué el bloque fantasma no vale, corto, para leerlo sin depender del color. */
+	const NO_CABE: Partial<Record<Motivo, string>> = {
+		jugador: 'No cabe: estás tú',
+		obstaculo: 'No cabe: hay algo de la isla',
+		ocupado: 'No cabe: ya hay un bloque',
+		bloqueado: 'Aquí no se construye'
 	};
 
 	let lienzo = $state<HTMLCanvasElement>();
@@ -46,6 +63,15 @@
 	let calidad = $state<Calidad>('alto');
 	let perilla = $state({ x: 0, y: 0 });
 	let fps = $state<number | null>(null);
+
+	// Controles: ajustes de este dispositivo (no de los mundos).
+	let vista = $state<Vista>('primera');
+	let puntero = $state<Puntero>('fija');
+	let agacharTactil = $state(false);
+	let agachado = $state(false);
+	let noCabe = $state('');
+	let tactil = $state(false);
+	const gesto = new GestoDerecho();
 
 	// Despierta el Umbral.
 	let dialogoMochila = $state<HTMLDialogElement>();
@@ -83,6 +109,10 @@
 		const id = parametros.get('mundo');
 		const guardada = Number(localStorage.getItem('myria.sensibilidad'));
 		if (guardada >= 0.4 && guardada <= 2.5) sensibilidad = guardada;
+		const preferencias = leerPreferencias(localStorage);
+		vista = preferencias.vista;
+		puntero = preferencias.puntero;
+		tactil = matchMedia('(pointer: coarse)').matches;
 
 		let cerrado = false;
 		let cuadro = 0;
@@ -123,6 +153,7 @@
 				return;
 			}
 			if (cerrado) return escena.destruir();
+			escena.vista(vista);
 			estado = 'jugando';
 			// Para medir cuánto tarda en poder moverse (pruebas/isla-umbral.mjs).
 			performance.mark('myria:jugable');
@@ -142,7 +173,7 @@
 				antes = ahora;
 				if (partida && escena) {
 					if (!pausa && !mochila) {
-						partida.mover(entradaDe(teclas, palanca, saltoTactil));
+						partida.mover(entradaDe(teclas, palanca, saltoTactil, agacharTactil));
 						partida.avanzar(dt);
 					}
 					const cambios = partida.cambios();
@@ -153,6 +184,10 @@
 					}
 					mirarUmbral();
 					escena.dibujar(dt);
+					if (partida.agachado !== agachado) agachado = partida.agachado;
+					const sel = escena.seleccion();
+					const texto = sel && !sel.valido && sel.motivo ? (NO_CABE[sel.motivo] ?? '') : '';
+					if (texto !== noCabe) noCabe = texto;
 				}
 				if (verFps && ++cuenta && ahora - desde > 1000) {
 					fps = Math.round((cuenta * 1000) / (ahora - desde));
@@ -306,6 +341,30 @@
 		dedoPalanca = null;
 		dedoAccion = null;
 		apretado = null;
+		gesto.cancelar();
+	}
+
+	// --- Vista y puntero: se cambian por separado y en cualquier momento, sin mover al jugador. ---
+	function guardarControles() {
+		guardarPreferencias(localStorage, { v: 1, vista, puntero });
+	}
+
+	function cambiarVista(nueva: Vista) {
+		vista = nueva;
+		escena?.vista(nueva);
+		guardarControles();
+	}
+
+	function cambiarPuntero(nuevo: Puntero) {
+		puntero = nuevo;
+		gesto.cancelar();
+		escena?.apuntar(null);
+		if (nuevo === 'libre' && document.pointerLockElement) {
+			// Soltar la captura a propósito no es pausar.
+			capturado = false;
+			document.exitPointerLock();
+		}
+		guardarControles();
 	}
 
 	function avisar(texto: string) {
@@ -386,6 +445,13 @@
 			if (!e.repeat) abrirMochila();
 			return;
 		}
+		// V y C sin modificadores: no se pisan los atajos del navegador (Ctrl+C sigue copiando).
+		if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyV' || e.code === 'KeyC')) {
+			if (e.repeat) return;
+			if (e.code === 'KeyV') cambiarVista(otraVista(vista));
+			else cambiarPuntero(otroPuntero(puntero));
+			return;
+		}
 		if (/^[1-6]$/.test(e.key)) {
 			ranura = Number(e.key) - 1;
 			return;
@@ -419,8 +485,25 @@
 	let dedoMirada: number | null = null;
 	let ultimo = { x: 0, y: 0 };
 
+	/** Cursor libre: dónde está el ratón sobre el lienzo, de -1 a 1. */
+	function seguirCursor(e: PointerEvent) {
+		if (!lienzo || !escena) return;
+		const r = lienzo.getBoundingClientRect();
+		escena.apuntar({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
+	}
+
 	function alTocarLienzo(e: PointerEvent) {
 		if (pausa || mochila) return;
+		if (e.pointerType === 'mouse' && puntero === 'libre') {
+			seguirCursor(e);
+			if (e.button === 0) quitarBloque();
+			else if (e.button === 2) {
+				// No se actúa al apretar: al soltar se sabe si fue clic o giro.
+				gesto.empezar(e.clientX, e.clientY);
+				lienzo?.setPointerCapture(e.pointerId);
+			}
+			return;
+		}
 		if (e.pointerType === 'mouse') {
 			if (document.pointerLockElement !== lienzo) return capturar();
 			if (e.button === 0) quitarBloque();
@@ -434,12 +517,28 @@
 	}
 
 	function alArrastrarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && puntero === 'libre') {
+			if (pausa || mochila) return;
+			const giro = gesto.mover(e.clientX, e.clientY);
+			if (giro) girar(giro.dx, giro.dy, 0.0045);
+			else seguirCursor(e);
+			return;
+		}
 		if (e.pointerId !== dedoMirada) return;
 		girar(e.clientX - ultimo.x, e.clientY - ultimo.y, 0.0065);
 		ultimo = { x: e.clientX, y: e.clientY };
 	}
 
 	function alSoltarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && e.button === 2 && gesto.activo) {
+			if (gesto.soltar() === 'accion') poner();
+			return;
+		}
+		if (e.pointerId === dedoMirada) dedoMirada = null;
+	}
+
+	function alCancelarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse') gesto.cancelar();
 		if (e.pointerId === dedoMirada) dedoMirada = null;
 	}
 
@@ -503,14 +602,15 @@
 <svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
 <svelte:document onmousemove={alMoverRaton} />
 
-<main class="juego" class:pausa>
+<main class="juego" class:pausa class:libre={puntero === 'libre' && !tactil}>
 	<canvas
 		bind:this={lienzo}
 		aria-label="Vista del mundo {nombre}"
 		onpointerdown={alTocarLienzo}
 		onpointermove={alArrastrarLienzo}
 		onpointerup={alSoltarLienzo}
-		onpointercancel={alSoltarLienzo}
+		onpointercancel={alCancelarLienzo}
+		onlostpointercapture={(e) => e.pointerType === 'mouse' && gesto.cancelar()}
 		oncontextmenu={(e) => e.preventDefault()}
 	></canvas>
 
@@ -546,6 +646,9 @@
 			</div>
 		</header>
 
+		{#if agachado}<p class="estado-agachado" role="status">Agachado</p>{/if}
+		{#if noCabe}<p class="no-cabe" aria-hidden="true">{noCabe}</p>{/if}
+
 		<span class="mira" aria-hidden="true">
 			<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
 		</span>
@@ -572,13 +675,17 @@
 
 		{#if fps !== null}<p class="fps">{fps} fps</p>{/if}
 
-		{#if !capturado}
+		{#if puntero === 'libre'}
 			<p class="pista">
-				WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Clic · Mirar
+				Clic izquierdo · Quitar <span>/</span> Clic derecho · Poner, arrastra para girar <span>/</span> Shift · Agacharse <span>/</span> V · Vista <span>/</span> C · Mira fija
+			</p>
+		{:else if !capturado}
+			<p class="pista">
+				WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Shift · Agacharse <span>/</span> Clic · Mirar
 			</p>
 		{:else}
 			<p class="pista">
-				Clic izquierdo · Quitar <span>/</span> Clic derecho · Poner <span>/</span> E · Usar <span>/</span> B · Mochila <span>/</span> Esc · Pausa
+				Clic izquierdo · Quitar <span>/</span> Clic derecho · Poner <span>/</span> E · Usar <span>/</span> V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
 			</p>
 		{/if}
 
@@ -612,6 +719,15 @@
 						{accion ?? 'Usar'}
 					</button>
 				{/if}
+				<button
+					type="button"
+					class="agachar"
+					aria-label="Agacharse"
+					aria-pressed={agacharTactil}
+					onclick={() => (agacharTactil = !agacharTactil)}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+				</button>
 				<button
 					type="button"
 					aria-label="Saltar"
@@ -726,6 +842,26 @@
 			Sensibilidad de la mirada
 			<input type="range" min="0.4" max="2.5" step="0.1" bind:value={sensibilidad} />
 		</label>
+		<fieldset class="calidad">
+			<legend>Vista (V)</legend>
+			{#each [['primera', 'Primera persona'], ['tercera', 'Tercera persona']] as const as [valor, texto] (valor)}
+				<label>
+					<input type="radio" name="vista" value={valor} checked={vista === valor} onchange={() => cambiarVista(valor)} />
+					<span>{texto}</span>
+				</label>
+			{/each}
+		</fieldset>
+		{#if !tactil}
+			<fieldset class="calidad">
+				<legend>Puntero (C)</legend>
+				{#each [['fija', 'Mira fija'], ['libre', 'Cursor libre']] as const as [valor, texto] (valor)}
+					<label>
+						<input type="radio" name="puntero" value={valor} checked={puntero === valor} onchange={() => cambiarPuntero(valor)} />
+						<span>{texto}</span>
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
 		<fieldset class="calidad">
 			<legend>Calidad de imagen</legend>
 			{#each [['bajo', 'Baja'], ['medio', 'Media'], ['alto', 'Alta']] as const as [valor, texto] (valor)}
@@ -858,6 +994,47 @@
 		width: 20px;
 		height: 20px;
 		stroke-width: 1.6;
+	}
+
+	/* Cursor libre: se apunta con el ratón, sin mira en el centro. */
+	.libre canvas {
+		cursor: crosshair;
+	}
+
+	.libre .mira {
+		display: none;
+	}
+
+	.estado-agachado,
+	.no-cabe {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		margin: 0;
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: #0b1422d9;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		pointer-events: none;
+	}
+
+	.estado-agachado {
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
+		border: 1px solid #e9b23c;
+	}
+
+	/* Bajo la mira: por qué no cabe el bloque (con borde a rayas, igual que el fantasma). */
+	.no-cabe {
+		top: calc(50% + 22px);
+		border: 1px dashed #ff8a7a;
+	}
+
+	.acciones .agachar[aria-pressed='true'] {
+		background: #e9b23c;
+		color: #0b1422;
+		border-color: #fff3c4;
 	}
 
 	.aviso {

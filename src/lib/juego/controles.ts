@@ -7,11 +7,20 @@ const ADELANTE = ['KeyW', 'ArrowUp'];
 const ATRAS = ['KeyS', 'ArrowDown'];
 const DERECHA = ['KeyD', 'ArrowRight'];
 const IZQUIERDA = ['KeyA', 'ArrowLeft'];
+const AGACHAR = ['ShiftLeft', 'ShiftRight'];
 
 const alguna = (teclas: ReadonlySet<string>, lista: string[]) => lista.some((t) => teclas.has(t));
 
-/** Teclas (códigos físicos, así WASD funciona en cualquier distribución) y palanca, juntas. */
-export function entradaDe(teclas: ReadonlySet<string>, palanca: Palanca, saltoTactil: boolean): Omit<Entrada, 'giro'> {
+/**
+ * Teclas (códigos físicos, así WASD funciona en cualquier distribución) y palanca, juntas.
+ * Agacharse: Shift mantenido, o el botón táctil (que se queda puesto hasta tocarlo otra vez).
+ */
+export function entradaDe(
+	teclas: ReadonlySet<string>,
+	palanca: Palanca,
+	saltoTactil: boolean,
+	agacharTactil = false
+): Omit<Entrada, 'giro'> {
 	let adelante = (alguna(teclas, ADELANTE) ? 1 : 0) - (alguna(teclas, ATRAS) ? 1 : 0) + palanca.y;
 	let derecha = (alguna(teclas, DERECHA) ? 1 : 0) - (alguna(teclas, IZQUIERDA) ? 1 : 0) + palanca.x;
 	// En diagonal no se camina más rápido.
@@ -20,7 +29,7 @@ export function entradaDe(teclas: ReadonlySet<string>, palanca: Palanca, saltoTa
 		adelante /= largo;
 		derecha /= largo;
 	}
-	return { adelante, derecha, saltar: saltoTactil || teclas.has('Space') };
+	return { adelante, derecha, saltar: saltoTactil || teclas.has('Space'), agachar: agacharTactil || alguna(teclas, AGACHAR) };
 }
 
 /** La palanca: desde el centro, con zona muerta pequeña; arriba en pantalla es adelante. */
