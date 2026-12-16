@@ -18,12 +18,13 @@
   ],
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "bun herramientas/construir.ts",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker --noEmit",
     "test": "bun test",
     "deploy": "bun run build && cf deploy build",
-    "prueba:navegador": "node pruebas/isla-umbral.mjs"
+    "prueba:navegador": "node pruebas/isla-umbral.mjs",
+    "prueba:rutas": "bun pruebas/rutas-base.ts"
   },
   "dependencies": {
     "@myria/nucleo": "workspace:*",

@@ -59,4 +59,4 @@ export function salir(quien: Rol, invitados: string[]): { envios: Envio[]; cerra
 
 export const codigoValido = (c: string) => /^[a-z0-9]{8,32}$/.test(c);
 
-export const ORIGENES = ['https://myria.ninidev20.dev', 'http://localhost:5173', 'http://localhost:4173'];
+export const ORIGENES = ['https://myria.ninidev20.dev', 'https://ninidev20.dev', 'http://localhost:5173', 'http://localhost:4173'];

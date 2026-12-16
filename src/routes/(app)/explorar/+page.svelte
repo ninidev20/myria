@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { archivo, pagina } from '#lib/rutas.ts';
 	import Escena from '#lib/app/Escena.svelte';
 	import Icono from '#lib/app/Icono.svelte';
 	import { filtrar } from '#lib/catalogo/filtrar.ts';
@@ -67,7 +68,7 @@
 							<div class="fondo">
 								{#if arteDe(j.id)}
 									{@const arte = arteDe(j.id)!}
-									<img class="arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
+									<img class="arte" src={archivo(arte.src)} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
 								{:else}
 									<Escena semilla={j.id} tema={TEMA_JUEGO[j.categoria]} />
 								{/if}
@@ -79,7 +80,7 @@
 									<span class="etiqueta">{CATEGORIAS[j.categoria]} · {jugadoresDe(j)} jugadores</span>
 									<span class="modos">{modosDe(j)}</span>
 								</div>
-								<a class="boton primario chico" href="/partida?j={j.id}" aria-label="Jugar {j.nombre}">
+								<a class="boton primario chico" href={pagina('/partida', { j: j.id })} aria-label="Jugar {j.nombre}">
 									<Icono nombre="jugar" tam={16} />Jugar
 								</a>
 							</div>
@@ -109,7 +110,7 @@
 				{#if arteDe(destacado.id)}
 					{@const arte = arteDe(destacado.id)!}
 					<!-- Arte conceptual decorativo: el nombre y la etiqueta «Ejemplo» ya dicen qué es. -->
-					<img class="arte destacado-arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" fetchpriority="high" />
+					<img class="arte destacado-arte" src={archivo(arte.src)} width={arte.ancho} height={arte.alto} alt="" fetchpriority="high" />
 				{:else}
 					<Escena semilla={destacado.id} tema={destacado.categoria} />
 				{/if}
@@ -136,7 +137,7 @@
 						<div class="fondo">
 							{#if arteDe(m.id)}
 								{@const arte = arteDe(m.id)!}
-								<img class="arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
+								<img class="arte" src={archivo(arte.src)} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
 							{:else}
 								<Escena semilla={m.id} tema={m.categoria} />
 							{/if}

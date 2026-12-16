@@ -14,7 +14,11 @@ function ladoPng(ruta: string): [number, number] {
 describe('manifiesto de la app', () => {
 	test('tiene lo que piden los navegadores para instalar', () => {
 		expect(manifiesto.name).toBe('Myria');
-		expect(manifiesto.start_url).toBe('/');
+		// Rutas relativas al manifiesto: la misma app vale en la raíz del subdominio y bajo /myria.
+		// Sin «id», la identidad es start_url: la de myria.ninidev20.dev no cambia (antes id «/»).
+		expect(manifiesto.start_url).toBe('./');
+		expect(manifiesto.scope).toBe('./');
+		expect(manifiesto.id).toBeUndefined();
 		expect(manifiesto.display).toBe('standalone');
 		const tamanos = manifiesto.icons.map((i: { sizes: string }) => i.sizes);
 		expect(tamanos).toContain('192x192');
@@ -24,7 +28,8 @@ describe('manifiesto de la app', () => {
 
 	test('cada ícono existe y mide lo que dice', () => {
 		for (const icono of manifiesto.icons) {
-			const ruta = `static${icono.src}`;
+			expect(icono.src.startsWith('/')).toBe(false);
+			const ruta = `static/${icono.src}`;
 			expect(existsSync(ruta)).toBe(true);
 			if (icono.type === 'image/png') {
 				const [ancho, alto] = ladoPng(ruta);

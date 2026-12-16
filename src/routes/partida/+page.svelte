@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pagina } from '#lib/rutas.ts';
 	// Una partida de un juego del catálogo: la ficha (jugar solo o invitar), la entrada por un
 	// link de invitación y el juego. La partida vive en el navegador del anfitrión y termina
 	// cuando lo cierra; nada de esto toca Mis mundos.
@@ -147,7 +148,7 @@
 			}
 		}
 		puerta ??= abrirLocal(codigo);
-		const url = new URL('/partida', location.origin);
+		const url = new URL(pagina('/partida'), location.origin);
 		url.searchParams.set('j', ficha!.id);
 		url.searchParams.set('c', codigo);
 		url.searchParams.set('r', revision);
@@ -182,14 +183,18 @@
 	function salir() {
 		sesion?.salir();
 		sesion = undefined;
-		goto('/explorar');
+		goto(pagina('/explorar'));
 	}
 
 	function aLaFicha() {
 		sesion?.salir();
 		sesion = undefined;
 		invitacion = null;
-		history.replaceState(history.state, '', `/partida?j=${ficha?.id ?? ''}${variante ? `&v=${variante.id}` : ''}`);
+		history.replaceState(
+			history.state,
+			'',
+			pagina('/partida', variante ? { j: ficha?.id ?? '', v: variante.id } : { j: ficha?.id ?? '' })
+		);
 		pantalla = ficha ? 'ficha' : 'error';
 	}
 </script>
@@ -226,7 +231,7 @@
 				{#if ficha.enlace !== 'listo'}
 					<p class="nota">Jugar por enlace todavía está en prueba: puede que no conecte en todas las redes.</p>
 				{/if}
-				{#if variante}<a class="volver" href="/mundos">Volver a Mis mundos</a>{:else}<a class="volver" href="/explorar">Volver a Explorar</a>{/if}
+				{#if variante}<a class="volver" href={pagina('/mundos')}>Volver a Mis mundos</a>{:else}<a class="volver" href={pagina('/explorar')}>Volver a Explorar</a>{/if}
 			</section>
 		{:else if pantalla === 'invitacion' && ficha}
 			<section class="panel ficha" aria-labelledby="inv-titulo">
@@ -242,7 +247,7 @@
 				</label>
 				<div class="fila">
 					<button type="button" class="principal" onclick={entrar}>Entrar</button>
-					<a class="boton" href="/explorar">Ahora no</a>
+					<a class="boton" href={pagina('/explorar')}>Ahora no</a>
 				</div>
 			</section>
 		{:else if pantalla === 'preparando'}
@@ -256,7 +261,7 @@
 				<p>{mensaje}</p>
 				<div class="fila">
 					{#if ficha}<button type="button" class="principal" onclick={aLaFicha}>Jugar solo</button>{/if}
-					<a class="boton" href="/explorar">Volver a Explorar</a>
+					<a class="boton" href={pagina('/explorar')}>Volver a Explorar</a>
 				</div>
 				<p class="nota">Tus mundos y tu progreso siguen guardados en este dispositivo.</p>
 			</section>

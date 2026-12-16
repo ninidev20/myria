@@ -2,17 +2,22 @@
 	import '#lib/app/app.css';
 	import { page } from '$app/state';
 	import Logo from '#lib/Logo.svelte';
+	import { pagina } from '#lib/rutas.ts';
 
 	let { children } = $props();
 
 	const secciones = [
-		{ href: '/explorar', texto: 'Explorar' },
-		{ href: '/mods', texto: 'Mods' },
-		{ href: '/mundos', texto: 'Mis mundos' },
-		{ href: '/galeria', texto: 'Galería' }
+		{ ruta: '/explorar', texto: 'Explorar' },
+		{ ruta: '/mods', texto: 'Mods' },
+		{ ruta: '/mundos', texto: 'Mis mundos' },
+		{ ruta: '/galeria', texto: 'Galería' }
 	];
 
-	const actual = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(href + '/');
+	// Se compara con la ruta (sin base), así funciona en la raíz y bajo /myria.
+	const actual = (ruta: string) => {
+		const id = page.route.id ?? '';
+		return id === `/(app)${ruta}` || id.startsWith(`/(app)${ruta}/`);
+	};
 </script>
 
 <svelte:head>
@@ -25,16 +30,16 @@
 
 	<header class="barra">
 		<div class="contenedor barra-interna">
-			<a class="marca" href="/" aria-label="Myria, ir a la portada">
+			<a class="marca" href={pagina('/')} aria-label="Myria, ir a la portada">
 				<Logo size={34} />
 				<span class="divisor" aria-hidden="true"></span>
 				<span class="palabra" aria-hidden="true">Myria</span>
 			</a>
 			<nav aria-label="Secciones">
 				<ul>
-					{#each secciones as s (s.href)}
+					{#each secciones as s (s.ruta)}
 						<li>
-							<a href={s.href} aria-current={actual(s.href) ? 'page' : undefined}>{s.texto}</a>
+							<a href={pagina(s.ruta)} aria-current={actual(s.ruta) ? 'page' : undefined}>{s.texto}</a>
 						</li>
 					{/each}
 				</ul>

@@ -1,10 +1,15 @@
 // Service worker de Myria: permite instalarla como app y abrirla sin conexión.
 // Solo guarda en caché los archivos del propio sitio; Mis mundos sigue en IndexedDB y este archivo no lo toca.
+// Su alcance es la carpeta donde vive: «/» en myria.ninidev20.dev y «/myria/» en ninidev20.dev, donde
+// conviven otras apps; solo crea y borra cachés con su prefijo (ver lib/pwa/caches.ts).
 import { assets, immutable, prerendered } from '$app/manifest';
 import { version } from '$app/env';
+import { cachesViejas, prefijoDeCache } from '../lib/pwa/caches';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
-const CACHE = `myria-${version}`;
+const ALCANCE = new URL(sw.registration.scope).pathname;
+const PREFIJO = prefijoDeCache(ALCANCE);
+const CACHE = `${PREFIJO}${version}`;
 
 // Las rutas del manifiesto son relativas a la base del sitio; las pasamos a rutas absolutas.
 const ruta = (relativa: string) => new URL(relativa, sw.registration.scope).pathname;
@@ -14,7 +19,7 @@ const paginas = prerendered.map((f) => ruta(f.path));
 
 // Lo que se guarda al instalar: el código, las páginas y los archivos pequeños de marca.
 // Las imágenes grandes (portada, arte de mundos) se guardan la primera vez que se ven.
-const ligeros = files.filter((f) => !/^\/(portada|arte)\//.test(f) && !f.endsWith('.jpg'));
+const ligeros = files.filter((f) => !/^(portada|arte)\//.test(f.slice(ALCANCE.length)) && !f.endsWith('.jpg'));
 const PRECARGA = [...build, ...ligeros, ...paginas];
 const FIJOS = new Set([...build, ...files]);
 
@@ -36,7 +41,7 @@ sw.addEventListener('activate', (evento) => {
 	evento.waitUntil(
 		caches
 			.keys()
-			.then((nombres) => Promise.all(nombres.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+			.then((nombres) => Promise.all(cachesViejas(nombres, CACHE, PREFIJO).map((n) => caches.delete(n))))
 			.then(() => sw.clients.claim())
 	);
 });
@@ -45,7 +50,7 @@ sw.addEventListener('fetch', (evento) => {
 	const { request } = evento;
 	if (request.method !== 'GET') return;
 	const url = new URL(request.url);
-	if (url.origin !== sw.location.origin) return;
+	if (url.origin !== sw.location.origin || !url.pathname.startsWith(ALCANCE)) return;
 
 	// Archivos con versión o estáticos: primero la caché, y si falta, la red (y se guarda).
 	if (FIJOS.has(url.pathname)) {
@@ -79,7 +84,8 @@ async function paginaConRespaldo(request: Request, url: URL): Promise<Response> 
 		return (
 			(await cache.match(request, { ignoreSearch: true })) ??
 			(await cache.match(sinBarra)) ??
-			(await cache.match('/')) ??
+			(await cache.match(ALCANCE)) ??
+			(await cache.match(ALCANCE.replace(/\/$/, '') || '/')) ??
 			Response.error()
 		);
 	}
