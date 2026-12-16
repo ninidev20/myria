@@ -6,7 +6,8 @@ import {
 	aArchivo,
 	desdeArchivo,
 	nombreDeArchivo,
-	ErrorDeArchivo
+	ErrorDeArchivo,
+	plantillaDe
 } from './mundo';
 import { almacenEnMemoria } from './almacen';
 import { huella, Partida } from '@myria/nucleo';
@@ -17,7 +18,7 @@ const AHORA = Date.UTC(2026, 11, 14, 15, 0, 0);
 describe('crear y renombrar', () => {
 	test('crea un mundo con nombre limpio y fechas', () => {
 		const m = crearMundo('  Islas del Alba  ', { ahora: AHORA, id: 'a1' });
-		expect(m).toEqual({ id: 'a1', nombre: 'Islas del Alba', creado: AHORA, editado: AHORA });
+		expect(m).toEqual({ id: 'a1', nombre: 'Islas del Alba', creado: AHORA, editado: AHORA, plantilla: 'isla-umbral-kit' });
 	});
 
 	test('un nombre vacío no vale', () => {
@@ -61,8 +62,21 @@ describe('archivo del mundo', () => {
 		const datos = JSON.parse(aArchivo(crearMundo('A', { ahora: AHORA, id: 'a1' })));
 		expect(datos.formato).toBe('myria.mundo');
 		expect(datos.version).toBe(1);
-		expect(datos.plantilla).toBe('isla-umbral');
+		expect(datos.plantilla).toBe('isla-umbral-kit');
 		expect(datos.id).toBeUndefined();
+	});
+
+	test('un mundo guardado sin plantilla sigue siendo de la primera isla', () => {
+		const viejo = { id: 'v', nombre: 'Viejo', creado: AHORA, editado: AHORA };
+		expect(plantillaDe(viejo)).toBe('isla-umbral');
+		expect(JSON.parse(aArchivo(viejo)).plantilla).toBe('isla-umbral');
+		expect(plantillaDe(crearMundo('Nuevo', { ahora: AHORA, id: 'n' }))).toBe('isla-umbral-kit');
+		const { mundo } = desdeArchivo(aArchivo(viejo), { ahora: AHORA, id: 'c' });
+		expect(mundo.plantilla).toBe('isla-umbral');
+		const sinCampo = JSON.stringify({ formato: 'myria.mundo', version: 1, nombre: 'X', creado: AHORA });
+		expect(desdeArchivo(sinCampo, { ahora: AHORA, id: 'd' }).mundo.plantilla).toBe('isla-umbral');
+		const rara = JSON.stringify({ formato: 'myria.mundo', version: 1, nombre: 'X', creado: AHORA, plantilla: 'otra' });
+		expect(() => desdeArchivo(rara, { ahora: AHORA, id: 'e' })).toThrow();
 	});
 
 	test('los bloques viajan en el archivo y vuelven iguales (mismo hash)', () => {

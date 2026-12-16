@@ -5,6 +5,7 @@ import { cajaDeCelda, seTocan, type Vec3 } from './caja';
 import { codificar, decodificar } from './codigo';
 import { avanzar, cajaDelCuerpo, ENTRADA_QUIETA, JUGADOR, type Cuerpo, type Entrada } from './fisica';
 import { islaUmbral, type Plantilla } from './isla-umbral';
+import { CLAVE_KIT, islaUmbralKit } from './isla-umbral-kit';
 import { apuntar, type Objetivo } from './rayo';
 import { claveSector, LADO, sectorDe, type Terreno } from './terreno';
 
@@ -14,7 +15,19 @@ export type Resultado = { ok: true; celda: [number, number, number] } | { ok: fa
 export type OpcionesPartida = {
 	/** Bloques guardados (de `guardar()`); sin ellos, el mundo empieza como la plantilla. */
 	bloques?: Uint8Array;
+	/** Plantilla del mundo: 'isla-umbral' (la primera) o la del kit 3D (la de los mundos nuevos). */
+	plantilla?: string;
 };
+
+export const PLANTILLAS: Record<string, () => Plantilla> = {
+	'isla-umbral': islaUmbral,
+	[CLAVE_KIT]: islaUmbralKit
+};
+
+/** La plantilla con la que empiezan los mundos nuevos. */
+export const PLANTILLA_NUEVA = CLAVE_KIT;
+
+export class PlantillaDesconocida extends Error {}
 
 export class Partida {
 	readonly plantilla: Plantilla;
@@ -30,7 +43,9 @@ export class Partida {
 	private sucios = new Set<string>();
 
 	constructor(opciones: OpcionesPartida = {}) {
-		this.plantilla = islaUmbral();
+		const crear = PLANTILLAS[opciones.plantilla ?? PLANTILLA_NUEVA];
+		if (!crear) throw new PlantillaDesconocida(`Plantilla desconocida: ${opciones.plantilla}`);
+		this.plantilla = crear();
 		this.terreno = opciones.bloques ? decodificar(opciones.bloques) : this.plantilla.terreno;
 		this.jugador = { pos: { ...this.plantilla.inicio }, vel: { x: 0, y: 0, z: 0 }, enSuelo: false };
 		this.giro = this.plantilla.mirada;

@@ -37,6 +37,14 @@ const resultado = {};
 {
   const ctx = await navegador.newContext({ viewport: { width: 1366, height: 768 } });
   const p = await nuevoMundo(ctx);
+  // Carga por etapas: primero jugable, después el kit 3D (texturas, piezas, cielo).
+  resultado.tiempos = await p.evaluate(() => {
+    const t = (n) => performance.getEntriesByName(n)[0]?.startTime ?? null;
+    return { jugable: t('myria:jugable') };
+  });
+  await p.waitForSelector('canvas[data-kit="listo"]', { timeout: 60000 });
+  resultado.tiempos.kit = await p.evaluate(() => performance.getEntriesByName('myria:kit')[0]?.startTime ?? null);
+  await p.waitForTimeout(500);
   await p.screenshot({ path: `${OUT}/escritorio-inicio.png` });
   await p.keyboard.down('KeyW'); await p.waitForTimeout(2500); await p.keyboard.up('KeyW');
   await p.waitForTimeout(400);
@@ -115,6 +123,7 @@ console.log(JSON.stringify(resultado, null, 1));
 await navegador.close();
 
 const fallas = [];
+if (resultado.tiempos?.jugable == null) fallas.push('no se marcó el momento jugable');
 if (!resultado.pausaAbierta) fallas.push('Esc no abrió la pausa');
 if (!resultado.guardoAlPoner) fallas.push('poner bloques no se guardó');
 if (!resultado.persisteAlReabrir) fallas.push('lo construido no siguió al reabrir');

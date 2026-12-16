@@ -6,17 +6,18 @@
 	import { goto } from '$app/navigation';
 	import { MATERIALES, Partida, type Motivo } from '@myria/nucleo';
 	import type { Escena } from '#lib/juego/escena.ts';
+	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
-	import type { MundoGuardado } from '#lib/mundos/mundo.ts';
+	import { plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
 
 	const RANURAS = MATERIALES.slice(0, 6);
 	const MOTIVOS: Partial<Record<Motivo, string>> = {
 		jugador: 'Ahí estás tú: no cabe un bloque.',
-		obstaculo: 'El árbol ocupa ese lugar.',
+		obstaculo: 'Ahí ya hay algo de la isla: no cabe un bloque.',
 		ocupado: 'Ese lugar ya tiene un bloque.',
 		fuera: 'Ese lugar queda fuera de la isla.',
-		protegido: 'La plataforma de inicio no se puede quitar.'
+		protegido: 'El camino de inicio no se puede quitar.'
 	};
 
 	let lienzo = $state<HTMLCanvasElement>();
@@ -31,6 +32,7 @@
 	let capturado = $state(false);
 	let aviso = $state('');
 	let sensibilidad = $state(1);
+	let calidad = $state<Calidad>('alto');
 	let perilla = $state({ x: 0, y: 0 });
 	let fps = $state<number | null>(null);
 
@@ -63,7 +65,7 @@
 				if (!mundo) throw new Error('sin-mundo');
 				nombre = mundo.nombre;
 				const bloques = await almacen.leerBloques(mundo.id);
-				partida = new Partida({ bloques });
+				partida = new Partida({ bloques, plantilla: plantillaDe(mundo) });
 			} catch (e) {
 				estado = 'error';
 				error =
@@ -75,10 +77,12 @@
 			if (cerrado || !lienzo) return;
 
 			const tactil = matchMedia('(pointer: coarse)').matches;
+			calidad = calidadInicial(parametros.get('calidad'), localStorage.getItem('myria.calidad'), tactil);
 			try {
-				// El motor 3D llega aparte para que Mis mundos y la portada no lo descarguen.
+				// El motor 3D llega aparte para que Mis mundos y la portada no lo descarguen. El kit
+				// 3D (pasto, nubes, piezas y texturas) llega después, ya con el jugador moviéndose.
 				const { crearEscena } = await import('#lib/juego/escena.ts');
-				escena = crearEscena(lienzo, partida, tactil ? 'baja' : 'alta');
+				escena = crearEscena(lienzo, partida, calidad);
 			} catch {
 				estado = 'error';
 				error = 'Este navegador no puede dibujar el mundo en 3D (hace falta WebGL 2).';
@@ -86,6 +90,9 @@
 			}
 			if (cerrado) return escena.destruir();
 			estado = 'jugando';
+			// Para medir cuánto tarda en poder moverse (pruebas/isla-umbral.mjs).
+			performance.mark('myria:jugable');
+			void escena.completa.then(() => performance.mark('myria:kit'));
 
 			const medir = () => escena?.tamano(innerWidth, innerHeight);
 			medir();
@@ -198,6 +205,12 @@
 
 	function continuar() {
 		dialogoPausa?.close();
+	}
+
+	function elegirCalidad(nueva: Calidad) {
+		calidad = nueva;
+		localStorage.setItem('myria.calidad', nueva);
+		escena?.cambiarCalidad(nueva);
 	}
 
 	function alCerrarPausa() {
@@ -426,6 +439,15 @@
 			Sensibilidad de la mirada
 			<input type="range" min="0.4" max="2.5" step="0.1" bind:value={sensibilidad} />
 		</label>
+		<fieldset class="calidad">
+			<legend>Calidad de imagen</legend>
+			{#each [['bajo', 'Baja'], ['medio', 'Media'], ['alto', 'Alta']] as const as [valor, texto] (valor)}
+				<label>
+					<input type="radio" name="calidad" value={valor} checked={calidad === valor} onchange={() => elegirCalidad(valor)} />
+					<span>{texto}</span>
+				</label>
+			{/each}
+		</fieldset>
 		<button type="button" class="volver" onclick={volver}>Volver a Mis mundos</button>
 	</div>
 	<p class="nota">Tus cambios se guardan solos en este dispositivo.</p>
@@ -734,6 +756,49 @@
 	.opciones input {
 		min-height: 44px;
 		accent-color: #f4b81c;
+	}
+
+	.calidad {
+		display: flex;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.calidad legend {
+		margin-bottom: 4px;
+		padding: 0;
+	}
+
+	.calidad label {
+		flex: 1;
+		display: block;
+	}
+
+	.calidad input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.calidad span {
+		display: grid;
+		place-items: center;
+		min-height: 44px;
+		border: 1px solid #3a4a63;
+		border-radius: 10px;
+		color: #f8f0dc;
+	}
+
+	.calidad input:checked + span {
+		border-color: #f4b81c;
+		background: rgb(244 184 28 / 0.14);
+	}
+
+	.calidad input:focus-visible + span {
+		outline: 2px solid #f4b81c;
+		outline-offset: 2px;
 	}
 
 	.volver {

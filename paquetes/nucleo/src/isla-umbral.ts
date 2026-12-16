@@ -6,6 +6,7 @@
 // Ejes: x crece al este (derecha), z crece al sur (hacia la cámara al aparecer), y hacia arriba.
 import { AMBAR, BASALTO, JADE, MARFIL, PIZARRA, VIDRIO } from './bloques';
 import { caja, type Caja, type Vec3 } from './caja';
+import type { AGUA, Colocacion } from './mapa-umbral';
 import { Terreno } from './terreno';
 
 export const ANCHO = 28;
@@ -34,9 +35,23 @@ export type Plantilla = {
 	decorado: Decorado;
 };
 
-export type Decorado = {
+export type Decorado = DecoradoClasico | DecoradoKit;
+
+/** Decorado de la primera isla: árbol y cascada hechos con figuras simples. */
+export type DecoradoClasico = {
+	estilo: 'clasico';
 	arbol: { base: Vec3; altura: number };
 	cascada: { x: number; z0: number; z1: number; arriba: number; abajo: number };
+};
+
+/** Decorado de la isla del kit 3D: piezas instanciadas según la planta de montaje. */
+export type DecoradoKit = {
+	estilo: 'kit';
+	colocaciones: readonly Colocacion[];
+	/** Cascada (plano vertical que mira al sur) y la poza de su labio. */
+	agua: typeof AGUA;
+	/** Celdas cuya cara de arriba queda tapada por una losa, un peldaño o la poza ("x,y,z"). */
+	tapadas: ReadonlySet<string>;
 };
 
 const INICIO = { x: 14.5, z: 20.5 };
@@ -143,6 +158,7 @@ export function islaUmbral(): Plantilla {
 		area: caja(-8, -14, -8, ANCHO + 8, 24, FONDO + 8),
 		limiteCaida: -24,
 		decorado: {
+			estilo: 'clasico',
 			arbol,
 			cascada: { x: ANCHO, z0: 10, z1: 12, arriba: NIVEL.medio + 1, abajo: -16 }
 		}
