@@ -26,6 +26,7 @@ import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
+import { crearRotulos, type Pieza, type Rotulo } from './rotulos';
 import { brotesDeSector } from './pasto';
 import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Viento } from './vegetacion';
 import { DETALLES } from './cesped';
@@ -61,11 +62,26 @@ export type Escena = {
 	otros(lista: readonly Otro[]): void;
 	/** Rectángulos de color sobre el piso (las parcelas de un juego). */
 	marcas(lista: readonly Marca[]): void;
+	/** Números y letras pintados en el piso (un tablero). */
+	rotulos(lista: readonly Rotulo[]): void;
+	/** Banderas y minas paradas en el piso. */
+	piezas(lista: readonly Pieza[]): void;
 	destruir(): void;
 };
 
 export type Otro = { id: string; pos: Vec3; giro: number; agachado: boolean; color: number };
-export type Marca = { x0: number; z0: number; ancho: number; fondo: number; y: number; color: number; grueso?: boolean };
+export type Marca = {
+	x0: number;
+	z0: number;
+	ancho: number;
+	fondo: number;
+	y: number;
+	/** Color de jugador (índice), salvo que se dé un tono propio. */
+	color: number;
+	tono?: string;
+	grueso?: boolean;
+};
+export type { Pieza, Rotulo };
 
 const LUZ = {
 	sol: { color: '#FFE0A3', hacia: new THREE.Vector3(0.59503, 0.32557, -0.73481), intensidad: 3 },
@@ -360,6 +376,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const ajenos = new Map<string, Avatar>();
 	const grupoMarcas = new THREE.Group();
 	escena.add(grupoMarcas);
+	const tablero = crearRotulos();
+	escena.add(tablero.objeto);
 	let vistaActual: Vista = 'primera';
 	let distanciaCamara: number = TERCERA.minima;
 	let cursor: { x: number; y: number } | null = null;
@@ -576,7 +594,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				}
 			}
 			for (const m of lista) {
-				const color = new THREE.Color(COLORES_AVATAR[m.color % COLORES_AVATAR.length]);
+				const color = new THREE.Color(m.tono ?? COLORES_AVATAR[m.color % COLORES_AVATAR.length]);
 				// Un marco plano y un poco ancho, sobre el piso: se lee de lejos y no tapa los bloques.
 				const borde = m.grueso ? 0.22 : 0.12;
 				const forma = new THREE.Shape();
@@ -589,6 +607,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				malla.position.set(m.x0, m.y + 0.012, m.z0);
 				grupoMarcas.add(malla);
 			}
+		},
+		rotulos(lista) {
+			tablero.rotulos(lista);
+		},
+		piezas(lista) {
+			tablero.piezas(lista);
 		},
 		actualizar(lista) {
 			if (lista.length) umbral?.refrescar();
@@ -683,6 +707,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			avatar.dispose();
 			for (const a of ajenos.values()) a.dispose();
 			this.marcas([]);
+			tablero.dispose();
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
 			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
 			nubes?.dispose();
