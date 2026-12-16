@@ -1,0 +1,843 @@
+<script lang="ts">
+	// La vista 3D de los juegos del catálogo: caminar, mirar y apuntar con los mismos controles de
+	// Mis mundos (vista 1.ª/3.ª, mira fija o cursor libre, agacharse, palanca táctil). Cada juego
+	// decide qué hacen sus dos acciones y pone sus botones y su información encima.
+	import { onMount, type Snippet } from 'svelte';
+	import type { Partida } from '@myria/nucleo';
+	import type { Escena } from '#lib/juego/escena.ts';
+	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
+	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
+	import { GestoDerecho } from '#lib/juego/gesto.ts';
+	import {
+		guardarPreferencias,
+		leerPreferencias,
+		otraVista,
+		otroPuntero,
+		type Puntero,
+		type Vista
+	} from '#lib/juego/preferencias.ts';
+
+	type Props = {
+		partida: Partida;
+		titulo: string;
+		etiqueta: string;
+		/** Qué hacen el clic izquierdo y el derecho (para la ayuda en pantalla). */
+		acciones: { primario: string; secundario: string };
+		/** Muestra el bloque fantasma (juegos de construir). */
+		construir?: boolean;
+		primario: () => void;
+		secundario: () => void;
+		/** Teclas propias del juego; devuelve true si la usó. */
+		alTecla?: (e: KeyboardEvent) => boolean;
+		alEscena?: (escena: Escena) => void;
+		alCuadro?: (dt: number, escena: Escena) => void;
+		/** Si la pantalla de arriba (sala, resultado) tapa el juego: no se mueve ni se apunta. */
+		quieto?: boolean;
+		hud?: Snippet;
+		botones?: Snippet;
+		barra?: Snippet;
+		menu?: Snippet;
+	};
+
+	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, hud, botones, barra, menu }: Props = $props();
+
+	let lienzo = $state<HTMLCanvasElement>();
+	let dialogoPausa = $state<HTMLDialogElement>();
+	let palancaEl = $state<HTMLElement>();
+
+	let estado = $state<'cargando' | 'jugando' | 'error'>('cargando');
+	let pausa = $state(false);
+	let capturado = $state(false);
+	let sensibilidad = $state(1);
+	let calidad = $state<Calidad>('alto');
+	let perilla = $state({ x: 0, y: 0 });
+	let vista = $state<Vista>('primera');
+	let puntero = $state<Puntero>('fija');
+	let agacharTactil = $state(false);
+	let agachado = $state(false);
+	let tactil = $state(false);
+	const gesto = new GestoDerecho();
+
+	let escena: Escena | undefined;
+	const teclas = new Set<string>();
+	let palanca: Palanca = { x: 0, y: 0 };
+	let saltoTactil = false;
+
+	const detenido = () => pausa || quieto;
+
+	onMount(() => {
+		const guardada = Number(localStorage.getItem('myria.sensibilidad'));
+		if (guardada >= 0.4 && guardada <= 2.5) sensibilidad = guardada;
+		const preferencias = leerPreferencias(localStorage);
+		vista = preferencias.vista;
+		puntero = preferencias.puntero;
+		tactil = matchMedia('(pointer: coarse)').matches;
+
+		let cerrado = false;
+		let cuadro = 0;
+		let quitar: (() => void) | undefined;
+
+		(async () => {
+			if (!lienzo) return;
+			const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			calidad = calidadInicial(null, localStorage.getItem('myria.calidad'), tactil);
+			try {
+				const { crearEscena } = await import('#lib/juego/escena.ts');
+				escena = crearEscena(lienzo, partida, calidad, reducido);
+			} catch {
+				estado = 'error';
+				return;
+			}
+			if (cerrado) return escena.destruir();
+			escena.vista(vista);
+			escena.enfocar(null, construir);
+			estado = 'jugando';
+			performance.mark('myria:jugable');
+			alEscena?.(escena);
+
+			const medir = () => escena?.tamano(innerWidth, innerHeight);
+			medir();
+			addEventListener('resize', medir);
+			quitar = () => removeEventListener('resize', medir);
+
+			let antes = performance.now();
+			const bucle = (ahora: number) => {
+				const dt = Math.min(0.1, (ahora - antes) / 1000);
+				antes = ahora;
+				if (escena) {
+					partida.mover(detenido() ? { adelante: 0, derecha: 0, saltar: false } : entradaDe(teclas, palanca, saltoTactil, agacharTactil));
+					partida.avanzar(dt);
+					const cambios = partida.cambios();
+					if (cambios.length) escena.actualizar(cambios);
+					alCuadro?.(dt, escena);
+					escena.dibujar(dt);
+					if (partida.agachado !== agachado) agachado = partida.agachado;
+				}
+				cuadro = requestAnimationFrame(bucle);
+			};
+			cuadro = requestAnimationFrame(bucle);
+		})();
+
+		document.addEventListener('pointerlockchange', alCambiarCaptura);
+		const alGirar = () => soltarDedos();
+		screen.orientation?.addEventListener('change', alGirar);
+
+		return () => {
+			cerrado = true;
+			cancelAnimationFrame(cuadro);
+			quitar?.();
+			document.removeEventListener('pointerlockchange', alCambiarCaptura);
+			screen.orientation?.removeEventListener('change', alGirar);
+			if (document.pointerLockElement) document.exitPointerLock();
+			escena?.destruir();
+		};
+	});
+
+	// Cuando aparece una pantalla encima (sala, resultado), se suelta todo y el ratón.
+	$effect(() => {
+		if (quieto) {
+			soltarDedos();
+			if (document.pointerLockElement) document.exitPointerLock();
+		}
+	});
+
+	$effect(() => {
+		escena?.enfocar(null, construir);
+	});
+
+	function soltarDedos() {
+		teclas.clear();
+		palanca = { x: 0, y: 0 };
+		perilla = { x: 0, y: 0 };
+		saltoTactil = false;
+		dedoMirada = null;
+		dedoPalanca = null;
+		gesto.cancelar();
+	}
+
+	function guardarControles() {
+		guardarPreferencias(localStorage, { v: 1, vista, puntero });
+	}
+
+	function cambiarVista(nueva: Vista) {
+		vista = nueva;
+		escena?.vista(nueva);
+		guardarControles();
+	}
+
+	function cambiarPuntero(nuevo: Puntero) {
+		puntero = nuevo;
+		gesto.cancelar();
+		escena?.apuntar(null);
+		if (nuevo === 'libre' && document.pointerLockElement) {
+			capturado = false;
+			document.exitPointerLock();
+		}
+		guardarControles();
+	}
+
+	function hacerPrimario() {
+		if (!detenido()) primario();
+	}
+
+	function hacerSecundario() {
+		if (!detenido()) secundario();
+	}
+
+	function girar(dx: number, dy: number, factor: number) {
+		if (detenido()) return;
+		const [giro, inclinacion] = mirarCon(partida.giro, partida.inclinacion, dx, dy, factor * sensibilidad);
+		partida.mirar(giro, inclinacion);
+	}
+
+	function pausar() {
+		if (pausa || estado !== 'jugando') return;
+		pausa = true;
+		soltarDedos();
+		if (document.pointerLockElement) document.exitPointerLock();
+		dialogoPausa?.showModal();
+	}
+
+	function continuar() {
+		dialogoPausa?.close();
+	}
+
+	function elegirCalidad(nueva: Calidad) {
+		calidad = nueva;
+		localStorage.setItem('myria.calidad', nueva);
+		escena?.cambiarCalidad(nueva);
+	}
+
+	function alCerrarPausa() {
+		pausa = false;
+		localStorage.setItem('myria.sensibilidad', String(sensibilidad));
+	}
+
+	function capturar() {
+		if (!lienzo || detenido() || document.pointerLockElement) return;
+		const pedido = lienzo.requestPointerLock() as unknown as Promise<void> | undefined;
+		pedido?.catch?.(() => {});
+	}
+
+	function alPulsar(e: KeyboardEvent) {
+		if (estado !== 'jugando' || pausa) return;
+		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+		if (e.key === 'Escape') {
+			if (quieto) return;
+			e.preventDefault();
+			requestAnimationFrame(pausar);
+			return;
+		}
+		if (quieto) return;
+		if (alTecla?.(e)) return;
+		if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyV' || e.code === 'KeyC')) {
+			if (e.repeat) return;
+			if (e.code === 'KeyV') cambiarVista(otraVista(vista));
+			else cambiarPuntero(otroPuntero(puntero));
+			return;
+		}
+		if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+		teclas.add(e.code);
+	}
+
+	function alSoltar(e: KeyboardEvent) {
+		teclas.delete(e.code);
+	}
+
+	function alCambiarCaptura() {
+		const ahora = document.pointerLockElement === lienzo;
+		if (capturado && !ahora && !quieto) pausar();
+		capturado = ahora;
+	}
+
+	function alMoverRaton(e: MouseEvent) {
+		if (document.pointerLockElement === lienzo) girar(e.movementX, e.movementY, 0.0024);
+	}
+
+	let dedoMirada: number | null = null;
+	let ultimo = { x: 0, y: 0 };
+
+	function seguirCursor(e: PointerEvent) {
+		if (!lienzo || !escena) return;
+		const r = lienzo.getBoundingClientRect();
+		escena.apuntar({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
+	}
+
+	function alTocarLienzo(e: PointerEvent) {
+		if (detenido()) return;
+		if (e.pointerType === 'mouse' && puntero === 'libre') {
+			seguirCursor(e);
+			if (e.button === 0) hacerPrimario();
+			else if (e.button === 2) {
+				gesto.empezar(e.clientX, e.clientY);
+				lienzo?.setPointerCapture(e.pointerId);
+			}
+			return;
+		}
+		if (e.pointerType === 'mouse') {
+			if (document.pointerLockElement !== lienzo) return capturar();
+			if (e.button === 0) hacerPrimario();
+			else if (e.button === 2) hacerSecundario();
+			return;
+		}
+		if (dedoMirada !== null) return;
+		dedoMirada = e.pointerId;
+		ultimo = { x: e.clientX, y: e.clientY };
+		lienzo?.setPointerCapture(e.pointerId);
+	}
+
+	function alArrastrarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && puntero === 'libre') {
+			if (detenido()) return;
+			const giro = gesto.mover(e.clientX, e.clientY);
+			if (giro) girar(giro.dx, giro.dy, 0.0045);
+			else seguirCursor(e);
+			return;
+		}
+		if (e.pointerId !== dedoMirada) return;
+		girar(e.clientX - ultimo.x, e.clientY - ultimo.y, 0.0065);
+		ultimo = { x: e.clientX, y: e.clientY };
+	}
+
+	function alSoltarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && e.button === 2 && gesto.activo) {
+			if (gesto.soltar() === 'accion') hacerSecundario();
+			return;
+		}
+		if (e.pointerId === dedoMirada) dedoMirada = null;
+	}
+
+	function alCancelarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse') gesto.cancelar();
+		if (e.pointerId === dedoMirada) dedoMirada = null;
+	}
+
+	let dedoPalanca: number | null = null;
+
+	function moverPalanca(e: PointerEvent) {
+		if (!palancaEl) return;
+		const r = palancaEl.getBoundingClientRect();
+		const radio = r.width / 2;
+		const v = vectorDePalanca(e.clientX - (r.left + radio), e.clientY - (r.top + radio), radio);
+		palanca = v;
+		perilla = { x: v.x * radio * 0.6, y: -v.y * radio * 0.6 };
+	}
+
+	function alTocarPalanca(e: PointerEvent) {
+		if (detenido() || dedoPalanca !== null) return;
+		e.preventDefault();
+		dedoPalanca = e.pointerId;
+		palancaEl?.setPointerCapture(e.pointerId);
+		moverPalanca(e);
+	}
+
+	function alArrastrarPalanca(e: PointerEvent) {
+		if (e.pointerId === dedoPalanca && !detenido()) moverPalanca(e);
+	}
+
+	function alSoltarPalanca(e: PointerEvent) {
+		if (e.pointerId !== dedoPalanca) return;
+		dedoPalanca = null;
+		palanca = { x: 0, y: 0 };
+		perilla = { x: 0, y: 0 };
+	}
+</script>
+
+<svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
+<svelte:document onmousemove={alMoverRaton} />
+
+<main class="juego" class:libre={puntero === 'libre' && !tactil}>
+	<canvas
+		bind:this={lienzo}
+		aria-label="Vista de {titulo}"
+		onpointerdown={alTocarLienzo}
+		onpointermove={alArrastrarLienzo}
+		onpointerup={alSoltarLienzo}
+		onpointercancel={alCancelarLienzo}
+		onlostpointercapture={(e) => e.pointerType === 'mouse' && gesto.cancelar()}
+		oncontextmenu={(e) => e.preventDefault()}
+	></canvas>
+
+	{#if estado === 'error'}
+		<div class="fallo">
+			<h1>Este navegador no puede dibujar el juego en 3D (hace falta WebGL 2).</h1>
+			{@render menu?.()}
+		</div>
+	{:else}
+		<header>
+			<div class="mundo">
+				<strong>{titulo}</strong>
+				<small>{estado === 'cargando' ? 'CARGANDO…' : etiqueta}</small>
+			</div>
+			<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar} disabled={quieto}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+			</button>
+		</header>
+
+		{#if agachado && !quieto}<p class="estado-agachado" role="status">Agachado</p>{/if}
+
+		{#if !quieto}
+			<span class="mira" aria-hidden="true">
+				<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+			</span>
+
+			{#if puntero === 'libre'}
+				<p class="pista">
+					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario}, arrastra para girar <span>/</span> V · Vista <span>/</span> C · Mira fija
+				</p>
+			{:else if !capturado}
+				<p class="pista">WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Shift · Agacharse <span>/</span> Clic · Mirar</p>
+			{:else}
+				<p class="pista">
+					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario} <span>/</span> V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
+				</p>
+			{/if}
+
+			<div class="tactil">
+				<div
+					bind:this={palancaEl}
+					class="palanca"
+					role="slider"
+					tabindex="-1"
+					aria-label="Caminar"
+					aria-valuenow={0}
+					onpointerdown={alTocarPalanca}
+					onpointermove={alArrastrarPalanca}
+					onpointerup={alSoltarPalanca}
+					onpointercancel={alSoltarPalanca}
+				>
+					<span style="transform: translate({perilla.x}px, {perilla.y}px)"></span>
+				</div>
+				<div class="acciones">
+					<button type="button" class="agachar" aria-label="Agacharse" aria-pressed={agacharTactil} onclick={() => (agacharTactil = !agacharTactil)}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+					</button>
+					<button
+						type="button"
+						aria-label="Saltar"
+						onpointerdown={(e) => (e.preventDefault(), (saltoTactil = true))}
+						onpointerup={() => (saltoTactil = false)}
+						onpointercancel={() => (saltoTactil = false)}
+						onpointerleave={() => (saltoTactil = false)}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-7-7v15" /></svg>
+					</button>
+					{@render botones?.()}
+				</div>
+			</div>
+
+			{@render barra?.()}
+		{/if}
+
+		{@render hud?.()}
+	{/if}
+</main>
+
+<dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
+	<h1 id="pausa-titulo">En pausa</h1>
+	<p>{titulo}</p>
+	<!-- svelte-ignore a11y_autofocus -->
+	<button type="button" class="continuar" autofocus onclick={continuar}>Continuar</button>
+	<div class="opciones">
+		<label>
+			Sensibilidad de la mirada
+			<input type="range" min="0.4" max="2.5" step="0.1" bind:value={sensibilidad} />
+		</label>
+		<fieldset class="calidad">
+			<legend>Vista (V)</legend>
+			{#each [['primera', 'Primera persona'], ['tercera', 'Tercera persona']] as const as [valor, texto] (valor)}
+				<label>
+					<input type="radio" name="vista" value={valor} checked={vista === valor} onchange={() => cambiarVista(valor)} />
+					<span>{texto}</span>
+				</label>
+			{/each}
+		</fieldset>
+		{#if !tactil}
+			<fieldset class="calidad">
+				<legend>Puntero (C)</legend>
+				{#each [['fija', 'Mira fija'], ['libre', 'Cursor libre']] as const as [valor, texto] (valor)}
+					<label>
+						<input type="radio" name="puntero" value={valor} checked={puntero === valor} onchange={() => cambiarPuntero(valor)} />
+						<span>{texto}</span>
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
+		<fieldset class="calidad">
+			<legend>Calidad de imagen</legend>
+			{#each [['bajo', 'Baja'], ['medio', 'Media'], ['alto', 'Alta']] as const as [valor, texto] (valor)}
+				<label>
+					<input type="radio" name="calidad" value={valor} checked={calidad === valor} onchange={() => elegirCalidad(valor)} />
+					<span>{texto}</span>
+				</label>
+			{/each}
+		</fieldset>
+		{@render menu?.()}
+	</div>
+</dialog>
+
+<style>
+	:global(html:has(.juego)),
+	:global(body:has(.juego)) {
+		height: 100%;
+		overflow: hidden;
+		overscroll-behavior: none;
+		background: #0b1422;
+	}
+
+	.juego {
+		position: fixed;
+		inset: 0;
+		overflow: hidden;
+		color: #f8f0dc;
+		font: 15px/1.25 system-ui, sans-serif;
+		background: #b2a0cf;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+		touch-action: none;
+		cursor: crosshair;
+	}
+
+	:where(.juego) :global(button) {
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+		border: 1px solid #d6e4f059;
+		background: #0b1422ec;
+		box-shadow: 0 5px 18px #0004;
+		min-height: 44px;
+		min-width: 44px;
+		border-radius: 13px;
+		touch-action: manipulation;
+	}
+
+	:where(.juego) :global(button:disabled) {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	:where(.juego) :global(button:focus-visible),
+	:where(dialog) :global(button:focus-visible) {
+		outline: 3px solid white;
+		outline-offset: 2px;
+	}
+
+	svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	header {
+		position: absolute;
+		top: max(13px, env(safe-area-inset-top));
+		left: max(14px, env(safe-area-inset-left));
+		right: max(14px, env(safe-area-inset-right));
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 12px;
+		pointer-events: none;
+	}
+
+	header > * {
+		pointer-events: auto;
+	}
+
+	.mundo {
+		min-width: 0;
+		max-width: 60vw;
+		padding: 8px 11px;
+		background: #0b1422ec;
+		border: 1px solid #d6e4f059;
+		border-radius: 12px;
+	}
+
+	.mundo strong,
+	.mundo small {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.mundo small {
+		font-size: 9px;
+		letter-spacing: 0.08em;
+		margin-top: 4px;
+		color: #c0cfdf;
+	}
+
+	.menu {
+		display: grid;
+		place-items: center;
+		padding: 0;
+	}
+
+	.mira {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		pointer-events: none;
+		filter: drop-shadow(0 0 2px #111);
+	}
+
+	.mira svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.6;
+	}
+
+	.libre canvas {
+		cursor: crosshair;
+	}
+
+	.libre .mira {
+		display: none;
+	}
+
+	.estado-agachado {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
+		margin: 0;
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: #0b1422d9;
+		border: 1px solid #e9b23c;
+		font-size: 12px;
+		font-weight: 600;
+		pointer-events: none;
+	}
+
+	.acciones .agachar[aria-pressed='true'] {
+		background: #e9b23c;
+		color: #0b1422;
+		border-color: #fff3c4;
+	}
+
+	.pista {
+		position: absolute;
+		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 66px);
+		left: 50%;
+		transform: translateX(-50%);
+		margin: 0;
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: #0b1422eb;
+		white-space: nowrap;
+		font-size: 12px;
+		pointer-events: none;
+	}
+
+	.pista span {
+		color: #e2b95e;
+	}
+
+	.tactil {
+		display: none;
+	}
+
+	.palanca {
+		width: 70px;
+		height: 70px;
+		border-radius: 50%;
+		background: #0b1422b8;
+		border: 1px solid #d6e4f059;
+		display: grid;
+		place-items: center;
+		touch-action: none;
+	}
+
+	.palanca span {
+		width: 30px;
+		height: 30px;
+		background: #b9c5d6aa;
+		border-radius: 50%;
+		border: 1px solid white;
+		pointer-events: none;
+	}
+
+	.acciones {
+		display: grid;
+		grid-template-columns: repeat(2, 56px);
+		gap: 6px;
+	}
+
+	.acciones :global(button) {
+		display: grid;
+		place-items: center;
+		padding: 0;
+		min-width: 56px;
+		min-height: 56px;
+		touch-action: none;
+	}
+
+	dialog {
+		border: 1px solid #a5b1bb;
+		border-radius: 18px;
+		background: #0b1422;
+		color: #f8f0dc;
+		padding: 24px 28px;
+		min-width: 226px;
+		max-width: calc(100vw - 32px);
+		box-shadow: 0 10px 38px #0007;
+		font: 15px/1.25 system-ui, sans-serif;
+	}
+
+	dialog::backdrop {
+		background: #0b14227a;
+	}
+
+	dialog h1 {
+		font-size: 25px;
+		margin: 0;
+	}
+
+	dialog > p:first-of-type {
+		margin: 6px 0 16px;
+		font-size: 16px;
+	}
+
+	:where(dialog) :global(button) {
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+		min-height: 44px;
+		border-radius: 13px;
+		border: 1px solid #d6e4f059;
+		background: #0b1422;
+		padding: 0 14px;
+	}
+
+	.continuar {
+		background: #f4b81c;
+		color: #0b1422;
+		padding: 0 15px;
+		font-weight: 700;
+	}
+
+	.opciones {
+		display: grid;
+		gap: 10px;
+		margin-top: 16px;
+		font-size: 13px;
+		color: #bdcadd;
+	}
+
+	.opciones label {
+		display: grid;
+		gap: 4px;
+	}
+
+	.opciones input {
+		min-height: 44px;
+		accent-color: #f4b81c;
+	}
+
+	.calidad {
+		display: flex;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.calidad legend {
+		margin-bottom: 4px;
+		padding: 0;
+	}
+
+	.calidad label {
+		flex: 1;
+		display: block;
+	}
+
+	.calidad input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.calidad span {
+		display: grid;
+		place-items: center;
+		min-height: 44px;
+		border: 1px solid #3a4a63;
+		border-radius: 10px;
+		color: #f8f0dc;
+	}
+
+	.calidad input:checked + span {
+		border-color: #f4b81c;
+		background: rgb(244 184 28 / 0.14);
+	}
+
+	.calidad input:focus-visible + span {
+		outline: 2px solid #f4b81c;
+		outline-offset: 2px;
+	}
+
+	.fallo {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 16px;
+		padding: 24px;
+		text-align: center;
+		background: #0b1422;
+	}
+
+	.fallo h1 {
+		font-size: 20px;
+		margin: 0;
+	}
+
+	@media (max-width: 750px), (pointer: coarse) {
+		.pista {
+			display: none;
+		}
+
+		.tactil {
+			display: flex;
+			position: absolute;
+			left: max(14px, env(safe-area-inset-left));
+			right: max(14px, env(safe-area-inset-right));
+			bottom: max(16px, env(safe-area-inset-bottom));
+			justify-content: space-between;
+			align-items: flex-end;
+			pointer-events: none;
+		}
+
+		.tactil > * {
+			pointer-events: auto;
+		}
+
+		.juego :global(.solo-pc) {
+			display: none;
+		}
+	}
+
+	@media (min-width: 751px) and (pointer: fine) {
+		.juego :global(.solo-tactil) {
+			display: none;
+		}
+	}
+</style>

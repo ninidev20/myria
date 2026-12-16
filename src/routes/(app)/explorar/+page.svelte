@@ -4,11 +4,24 @@
 	import { filtrar } from '#lib/catalogo/filtrar.ts';
 	import { GENEROS, MUNDOS_DE_EJEMPLO, type Genero } from '#lib/catalogo/ejemplos.ts';
 	import { arteDe } from '#lib/catalogo/arte.ts';
+	import { normalizar } from '#lib/catalogo/filtrar.ts';
+	import { CATEGORIAS, JUEGOS, jugadoresDe, modosDe, type Categoria } from '#lib/partida/juegos.ts';
+
+	/** Fondo de bloques de cada categoría de juego (dibujado en código, sin descargas). */
+	const TEMA_JUEGO: Record<Categoria, 'construccion' | 'aventura' | 'carreras'> = {
+		construccion: 'construccion',
+		estrategia: 'aventura',
+		carreras: 'carreras'
+	};
 
 	let texto = $state('');
 	let genero = $state<Genero | null>(null);
 
 	const resultado = $derived(filtrar(MUNDOS_DE_EJEMPLO, { texto, categoria: genero }));
+	// Los juegos reales se filtran por texto; el filtro de género es de los ejemplos.
+	const juegos = $derived(
+		JUEGOS.filter((j) => !texto.trim() || normalizar(`${j.nombre} ${j.descripcion} ${CATEGORIAS[j.categoria]}`).includes(normalizar(texto)))
+	);
 	const destacado = $derived(resultado.find((m) => m.destacado));
 	const resto = $derived(resultado.filter((m) => m !== destacado));
 
@@ -44,8 +57,42 @@
 		{/each}
 	</ul>
 
+	{#if juegos.length}
+		<section class="juegos" aria-labelledby="juegos-titulo">
+			<h2 id="juegos-titulo">Para jugar ya</h2>
+			<ul class="rejilla">
+				{#each juegos as j (j.id)}
+					<li>
+						<article class="tarjeta juego">
+							<div class="fondo">
+								{#if arteDe(j.id)}
+									{@const arte = arteDe(j.id)!}
+									<img class="arte" src={arte.src} width={arte.ancho} height={arte.alto} alt="" loading="lazy" decoding="async" />
+								{:else}
+									<Escena semilla={j.id} tema={TEMA_JUEGO[j.categoria]} />
+								{/if}
+							</div>
+							<div class="pie-tarjeta">
+								<div class="titulos">
+									<h3>{j.nombre}</h3>
+									<p class="descripcion">{j.descripcion}</p>
+									<span class="etiqueta">{CATEGORIAS[j.categoria]} · {jugadoresDe(j)} jugadores</span>
+									<span class="modos">{modosDe(j)}</span>
+								</div>
+								<a class="boton primario chico" href="/partida?j={j.id}" aria-label="Jugar {j.nombre}">
+									<Icono nombre="jugar" tam={16} />Jugar
+								</a>
+							</div>
+						</article>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<h2 class="subtitulo">Ideas de mundos</h2>
 	<p class="nota" id="nota-jugar">
-		Estos mundos son ejemplos para ver cómo se verá Explorar. Para jugar ya, abre un mundo desde Mis mundos.
+		Estos mundos son ejemplos para ver cómo se verá Explorar: todavía no se pueden jugar. Para jugar ya, usa los juegos de arriba o abre un mundo desde Mis mundos.
 	</p>
 
 	<p class="sr-only" aria-live="polite">
@@ -224,6 +271,38 @@
 		justify-items: start;
 		gap: 0.4rem;
 		min-width: 0;
+	}
+
+	.juegos {
+		display: grid;
+		gap: 0.9rem;
+	}
+
+	.juegos h2,
+	.subtitulo {
+		font-size: 1.35rem;
+		color: var(--crema);
+	}
+
+	.tarjeta.juego {
+		aspect-ratio: auto;
+		min-height: 15rem;
+	}
+
+	.tarjeta h3 {
+		color: var(--crema);
+		font-size: 1.35rem;
+	}
+
+	.descripcion {
+		margin: 0;
+		color: var(--texto);
+		font-size: 0.95rem;
+	}
+
+	.modos {
+		font-size: 0.85rem;
+		color: var(--texto);
 	}
 
 	.tarjeta h2 {

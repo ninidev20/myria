@@ -72,6 +72,24 @@ _Evitar_: anti-caída
 La vista previa de dónde iría el bloque; la misma elección que usa poner, con aviso de por qué no cabe.
 _Evitar_: cursor de bloque
 
+## Juegos del catálogo
+
+**Ronda**:
+Una vuelta de un juego, de la cuenta 3, 2, 1 al resultado; la revancha abre otra con la misma gente y la misma configuración.
+_Evitar_: match, nivel
+
+**Revisión**:
+La versión de las reglas más una huella de la configuración de la variante; un link de invitación solo sirve para su revisión exacta.
+_Evitar_: build, versión (a secas)
+
+**Parcela**:
+En Construye en 3 minutos, el cuadro de 7 × 7 donde construye cada quien; tiene el marco de su color.
+_Evitar_: lote, zona
+
+**Visita**:
+El rato al final de una ronda de construir en que se recorren las obras y se vota (sin votarse a sí mismo).
+_Evitar_: galería, desfile
+
 ## Contenido
 
 **Mundo**:
