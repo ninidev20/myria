@@ -22,6 +22,7 @@
 	import Espera from '../vista/Espera.svelte';
 	import type { PropsJuego } from '../juegos';
 	import { reloj } from '../tiempo';
+	import { crearPoses } from '../poses';
 
 	let { sesion, enlace, modo, salir }: PropsJuego = $props();
 
@@ -125,23 +126,8 @@
 	});
 
 	// --- Poses: la propia sale unas 10 veces por segundo; las de los demás se dibujan. ---
-	let ultimaPose = 0;
-	function alCuadro(_dt: number, e: Escena) {
-		const t = performance.now();
-		if (t - ultimaPose > 100) {
-			ultimaPose = t;
-			const { x, y, z } = partida.jugador.pos;
-			sesion.pose([round(x), round(y), round(z), round(partida.giro), partida.agachado ? 1 : 0]);
-		}
-		const otros = [];
-		for (const [id, p] of sesion.poses()) {
-			const j = apodos.get(id);
-			if (j) otros.push({ id, pos: { x: p[0], y: p[1], z: p[2] }, giro: p[3], agachado: p[4] === 1, color: j.color });
-		}
-		e.otros(otros);
-	}
-
-	const round = (n: number) => Math.round(n * 100) / 100;
+	const poses = crearPoses(s, partida);
+	const alCuadro = (_dt: number, e: Escena) => poses(e, apodos);
 
 	let avisoReloj: ReturnType<typeof setTimeout> | undefined;
 	function avisar(texto: string) {

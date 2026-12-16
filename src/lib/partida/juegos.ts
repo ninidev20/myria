@@ -47,6 +47,16 @@ export const JUEGOS: FichaJuego[] = [
 		solo: 'listo',
 		enlace: 'en-prueba',
 		cargar: () => import('./juegos/construye').then((m) => m.modulo)
+	},
+	{
+		id: 'buscaminas',
+		nombre: 'Buscaminas cooperativo',
+		descripcion: 'El tablero es el piso: caminen sin miedo, apunten a una casilla y revelen o marquen en equipo.',
+		categoria: 'estrategia',
+		jugadores: { min: 1, max: 4 },
+		solo: 'listo',
+		enlace: 'en-prueba',
+		cargar: () => import('./juegos/buscaminas').then((m) => m.modulo)
 	}
 ];
 
