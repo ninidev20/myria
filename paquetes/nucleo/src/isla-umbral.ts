@@ -35,7 +35,10 @@ export type Plantilla = {
 	decorado: Decorado;
 };
 
-export type Decorado = DecoradoClasico | DecoradoKit;
+export type Decorado = DecoradoClasico | DecoradoKit | DecoradoArena;
+
+/** Arena de un juego del catálogo: solo bloques, sin árbol ni cascada. */
+export type DecoradoArena = { estilo: 'arena' };
 
 /** Decorado de la primera isla: árbol y cascada hechos con figuras simples. */
 export type DecoradoClasico = {

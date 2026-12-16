@@ -17,9 +17,10 @@ import {
 	type DecoradoKit,
 	type IdUmbral,
 	type Partida,
-	type Previa
+	type Previa,
+	type Vec3
 } from '@myria/nucleo';
-import { crearAvatar } from './avatar';
+import { COLORES_AVATAR, crearAvatar, type Avatar } from './avatar';
 import { distanciaMeta, opacidadAvatar, pivote, posicionDeCamara, suavizarDistancia, TERCERA } from './camara';
 import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
@@ -56,8 +57,15 @@ export type Escena = {
 	apuntar(cursor: { x: number; y: number } | null): void;
 	/** Lo que muestra el bloque fantasma ahora (la misma elección que usará poner). */
 	seleccion(): Previa | null;
+	/** Los demás jugadores de una partida (los que no se nombran se quitan). */
+	otros(lista: readonly Otro[]): void;
+	/** Rectángulos de color sobre el piso (las parcelas de un juego). */
+	marcas(lista: readonly Marca[]): void;
 	destruir(): void;
 };
+
+export type Otro = { id: string; pos: Vec3; giro: number; agachado: boolean; color: number };
+export type Marca = { x0: number; z0: number; ancho: number; fondo: number; y: number; color: number; grueso?: boolean };
 
 const LUZ = {
 	sol: { color: '#FFE0A3', hacia: new THREE.Vector3(0.59503, 0.32557, -0.73481), intensidad: 3 },
@@ -243,8 +251,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		sustitutos = agregarSustitutos(decorado, kit, piedras, guardar);
 		agua = agregarAgua(decorado, kit, guardar);
 		animar.push(agua.animar);
-	} else {
-		const clasico = partida.plantilla.decorado as DecoradoClasico;
+	} else if (partida.plantilla.decorado.estilo === 'clasico') {
+		const clasico: DecoradoClasico = partida.plantilla.decorado;
 		agregarArbol(decorado, clasico, guardar);
 		const cascada = agregarCascada(decorado, clasico, guardar);
 		animar.push((t) => (cascada.offset.y = (t * 0.9) % 1));
@@ -348,6 +356,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const avatar = crearAvatar();
 	avatar.objeto.visible = false;
 	escena.add(avatar.objeto);
+	// Los demás, con su color, y las marcas del piso.
+	const ajenos = new Map<string, Avatar>();
+	const grupoMarcas = new THREE.Group();
+	escena.add(grupoMarcas);
 	let vistaActual: Vista = 'primera';
 	let distanciaCamara: number = TERCERA.minima;
 	let cursor: { x: number; y: number } | null = null;
@@ -536,6 +548,48 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		seleccion() {
 			return previaActual;
 		},
+		otros(lista) {
+			const vivos = new Set<string>();
+			for (const o of lista) {
+				vivos.add(o.id);
+				let a = ajenos.get(o.id);
+				if (!a) {
+					a = crearAvatar(COLORES_AVATAR[o.color % COLORES_AVATAR.length]);
+					ajenos.set(o.id, a);
+					escena.add(a.objeto);
+				}
+				a.colocar(o.pos, o.giro, o.agachado);
+			}
+			for (const [id, a] of ajenos)
+				if (!vivos.has(id)) {
+					escena.remove(a.objeto);
+					a.dispose();
+					ajenos.delete(id);
+				}
+		},
+		marcas(lista) {
+			for (const hijo of [...grupoMarcas.children]) {
+				grupoMarcas.remove(hijo);
+				if (hijo instanceof THREE.Line || hijo instanceof THREE.Mesh) {
+					hijo.geometry.dispose();
+					(hijo.material as THREE.Material).dispose();
+				}
+			}
+			for (const m of lista) {
+				const color = new THREE.Color(COLORES_AVATAR[m.color % COLORES_AVATAR.length]);
+				// Un marco plano y un poco ancho, sobre el piso: se lee de lejos y no tapa los bloques.
+				const borde = m.grueso ? 0.22 : 0.12;
+				const forma = new THREE.Shape();
+				forma.moveTo(0, 0).lineTo(m.ancho, 0).lineTo(m.ancho, m.fondo).lineTo(0, m.fondo).lineTo(0, 0);
+				const hueco = new THREE.Path();
+				hueco.moveTo(borde, borde).lineTo(borde, m.fondo - borde).lineTo(m.ancho - borde, m.fondo - borde).lineTo(m.ancho - borde, borde).lineTo(borde, borde);
+				forma.holes.push(hueco);
+				const malla = new THREE.Mesh(new THREE.ShapeGeometry(forma), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+				malla.rotation.x = Math.PI / 2;
+				malla.position.set(m.x0, m.y + 0.012, m.z0);
+				grupoMarcas.add(malla);
+			}
+		},
 		actualizar(lista) {
 			if (lista.length) umbral?.refrescar();
 			for (const clave of lista) {
@@ -627,6 +681,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			cerrada = true;
 			umbral?.dispose();
 			avatar.dispose();
+			for (const a of ajenos.values()) a.dispose();
+			this.marcas([]);
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
 			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
 			nubes?.dispose();

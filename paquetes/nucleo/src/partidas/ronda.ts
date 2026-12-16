@@ -56,3 +56,13 @@ export function textoCorto(valor: unknown, max: number, porDefecto: string): str
 	const limpio = valor.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 	return limpio || porDefecto;
 }
+
+/** Huella corta y estable de un texto (FNV-1a de 32 bits, en base 36): dos datos iguales, la misma. */
+export function huellaDeTexto(texto: string): string {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < texto.length; i++) {
+		h ^= texto.charCodeAt(i);
+		h = Math.imul(h, 0x01000193);
+	}
+	return (h >>> 0).toString(36);
+}

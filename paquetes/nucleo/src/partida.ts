@@ -185,14 +185,20 @@ export class Partida {
 		return null;
 	}
 
-	quitar(): Resultado {
+	/** Qué bloque se quitaría ahora y si se puede, sin quitarlo (un invitado pide y el anfitrión decide). */
+	probarQuitar(): Resultado {
 		const obj = this.objetivo();
 		if (!obj) return { ok: false, motivo: 'sin-objetivo' };
 		const [x, y, z] = obj.celda;
 		if (this.plantilla.protegidas.has(`${x},${y},${z}`)) return { ok: false, motivo: 'protegido' };
 		if (this.permiso && !this.permiso(x, y, z, 'quitar')) return { ok: false, motivo: 'bloqueado' };
-		this.cambiar(x, y, z, 0);
 		return { ok: true, celda: [x, y, z] };
+	}
+
+	quitar(): Resultado {
+		const r = this.probarQuitar();
+		if (r.ok) this.cambiar(...r.celda, 0);
+		return r;
 	}
 
 	/** Cambia una celda que ya validó otro (el anfitrión de una sala). */
