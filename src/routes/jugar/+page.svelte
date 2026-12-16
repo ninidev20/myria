@@ -8,7 +8,7 @@
 	import type { Escena } from '#lib/juego/escena.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
-	import type { MundoGuardado } from '#lib/mundos/mundo.ts';
+	import { plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
 
 	const RANURAS = MATERIALES.slice(0, 6);
 	const MOTIVOS: Partial<Record<Motivo, string>> = {
@@ -63,7 +63,7 @@
 				if (!mundo) throw new Error('sin-mundo');
 				nombre = mundo.nombre;
 				const bloques = await almacen.leerBloques(mundo.id);
-				partida = new Partida({ bloques });
+				partida = new Partida({ bloques, plantilla: plantillaDe(mundo) });
 			} catch (e) {
 				estado = 'error';
 				error =

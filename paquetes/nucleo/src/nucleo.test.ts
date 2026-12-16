@@ -28,7 +28,7 @@ const quieto = { adelante: 0, derecha: 0, saltar: false };
 const alFrente = { adelante: 1, derecha: 0, saltar: false };
 
 function asentada() {
-	const p = new Partida();
+	const p = new Partida({ plantilla: 'isla-umbral' });
 	jugar(p, 0.5);
 	return p;
 }
@@ -47,14 +47,14 @@ describe('Isla Umbral', () => {
 	});
 
 	test('tiene la explanada de ámbar, el agua del canal y superficie jade', () => {
-		const t = new Partida().terreno;
+		const t = new Partida({ plantilla: 'isla-umbral' }).terreno;
 		expect(t.leer(22, NIVEL.alto, 4)).toBe(AMBAR);
 		expect(t.leer(24, NIVEL.medio, 11)).toBe(VIDRIO);
 		expect(t.leer(5, NIVEL.medio, 12)).toBe(JADE);
 	});
 
 	test('cabe en unos 28 × 24 bloques', () => {
-		const [min, max] = new Partida().terreno.limites()!;
+		const [min, max] = new Partida({ plantilla: 'isla-umbral' }).terreno.limites()!;
 		expect(max[0] - min[0] + 1).toBeLessThanOrEqual(28);
 		expect(max[2] - min[2] + 1).toBeLessThanOrEqual(24);
 	});
@@ -193,7 +193,7 @@ describe('guardar y volver a abrir', () => {
 		expect(puesto.ok).toBe(true);
 		const bytes = p.guardar();
 
-		const otra = new Partida({ bloques: bytes });
+		const otra = new Partida({ plantilla: 'isla-umbral', bloques: bytes });
 		const [x, y, z] = (puesto as { celda: [number, number, number] }).celda;
 		expect(otra.terreno.leer(x, y, z)).toBe(VIDRIO);
 		expect(huella(otra.guardar())).toBe(huella(bytes));
@@ -201,7 +201,7 @@ describe('guardar y volver a abrir', () => {
 	});
 
 	test('un mundo sin cambios guarda lo mismo que la isla nueva', () => {
-		expect(huella(new Partida().guardar())).toBe(huella(new Partida().guardar()));
+		expect(huella(new Partida({ plantilla: 'isla-umbral' }).guardar())).toBe(huella(new Partida({ plantilla: 'isla-umbral' }).guardar()));
 	});
 
 	test('codificar y decodificar es exacto con huecos y coordenadas negativas', () => {
@@ -219,7 +219,7 @@ describe('guardar y volver a abrir', () => {
 
 	test('bytes ajenos o dañados no se abren', () => {
 		expect(() => decodificar(new Uint8Array([1, 2, 3, 4]))).toThrow(ErrorDeTerreno);
-		const bytes = new Partida().guardar();
+		const bytes = new Partida({ plantilla: 'isla-umbral' }).guardar();
 		expect(() => decodificar(bytes.slice(0, bytes.length - 3))).toThrow(ErrorDeTerreno);
 		const malo = bytes.slice();
 		malo[malo.length - 1] = 99; // material que no existe
