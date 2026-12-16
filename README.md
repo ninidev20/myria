@@ -56,6 +56,15 @@ El repo ya está conectado a Cloudflare con Workers Builds: cada push a `main` c
 
 Fusionar a `main` publica, una vez que el repo esté conectado.
 
+### Señalización (partidas por enlace entre redes)
+
+`senal/` es un Worker aparte (ADR 0012): tiene código de servidor, así que no puede ir con los estáticos del sitio. Un Durable Object por link de invitación pasa las ofertas de WebRTC entre el anfitrión y cada invitado; no ve la partida ni guarda nada.
+
+- Proyecto propio en Workers Builds, con la carpeta raíz `senal`: comando de build `bun install`, comando de deploy `bunx cf deploy`.
+- Dominio: `senal.myria.ninidev20.dev` (lo crea Cloudflare al desplegar).
+- Pruebas: `cd senal && bun test`. Local: `bunx vite dev --port 8799` y, en el navegador, `localStorage.setItem('myria.senal', 'http://localhost:8799')`.
+- Sin relé (TURN): entre algunas redes estrictas no conecta, y la pantalla lo dice. En el mismo equipo (dos pestañas) no hace falta la señalización.
+
 ## Estructura
 
 ```
@@ -68,6 +77,9 @@ src/
   service-worker/      caché para instalar y abrir sin conexión
   routes/+page.svelte  la landing
   routes/(app)/        la app en vista previa: Explorar, Mods, Mis mundos y Galería
+  lib/partida/         partidas por enlace: conexiones (mismo equipo o WebRTC) y sesiones
+paquetes/nucleo/src/partidas/  mesa, ronda y protocolo de una partida, sin red ni pantalla
+senal/                 Worker de señalización (Cloudflare, aparte del sitio)
   routes/jugar/        jugar un mundo (Isla Umbral): HUD y controles
   lib/juego/           dibujo 3D (three.js, provisional), mallas por sector y controles
   lib/mundos/          Mis mundos: formato .myria y guardado en IndexedDB
