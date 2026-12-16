@@ -8,6 +8,20 @@ import { islaUmbral, type Plantilla } from './isla-umbral';
 import { CLAVE_KIT, islaUmbralKit } from './isla-umbral-kit';
 import { apuntar, type Objetivo } from './rayo';
 import { claveSector, sectorDe, type Terreno } from './terreno';
+import {
+	cercaDelArco,
+	cruzaArco,
+	elegirUmbral,
+	esUmbralFuturo,
+	faltan,
+	leerUmbral,
+	posicionManzana,
+	usarUmbral,
+	type EstadoUmbral,
+	type IdUmbral,
+	type Interaccion,
+	type Lugar
+} from './umbral';
 
 export type Motivo = 'sin-objetivo' | 'jugador' | 'obstaculo' | 'ocupado' | 'fuera' | 'protegido' | 'material';
 export type Resultado = { ok: true; celda: [number, number, number] } | { ok: false; motivo: Motivo };
@@ -17,7 +31,12 @@ export type OpcionesPartida = {
 	bloques?: Uint8Array;
 	/** Plantilla del mundo: 'isla-umbral' (la primera) o la del kit 3D (la de los mundos nuevos). */
 	plantilla?: string;
+	/** Progreso de «Despierta el Umbral» guardado con el mundo (dato versionado; ausente = inicial). */
+	umbral?: unknown;
 };
+
+/** Resultado de tocar algo del Umbral. `cambio` dice si hay que guardar. */
+export type Toque = { id: IdUmbral; cambio: boolean; estado: EstadoUmbral };
 
 export const PLANTILLAS: Record<string, () => Plantilla> = {
 	'isla-umbral': islaUmbral,
@@ -39,6 +58,14 @@ export class Partida {
 	/** Veces que volvió al inicio por caer bajo la isla. */
 	caidas = 0;
 
+	/**
+	 * Progreso de las manzanitas, solo en la isla del kit. null en la primera isla o si el mundo
+	 * trae un progreso de una versión más nueva de Myria (entonces no se toca ni se guarda).
+	 */
+	umbral: EstadoUmbral | null;
+	/** Ya cruzó el portal encendido en esta sesión (el efecto se ve una vez). */
+	cruzoPortal = false;
+
 	private entrada: Entrada = { ...ENTRADA_QUIETA };
 	private sucios = new Set<string>();
 
@@ -49,6 +76,7 @@ export class Partida {
 		this.terreno = opciones.bloques ? decodificar(opciones.bloques) : this.plantilla.terreno;
 		this.jugador = { pos: { ...this.plantilla.inicio }, vel: { x: 0, y: 0, z: 0 }, enSuelo: false };
 		this.giro = this.plantilla.mirada;
+		this.umbral = this.plantilla.clave === CLAVE_KIT && !esUmbralFuturo(opciones.umbral) ? leerUmbral(opciones.umbral) : null;
 	}
 
 	/** Lo que el jugador quiere hacer hasta el próximo aviso. */
@@ -64,8 +92,10 @@ export class Partida {
 
 	avanzar(dt: number): void {
 		const mundo = { terreno: this.terreno, obstaculos: this.plantilla.obstaculos };
+		const antes = { ...this.jugador.pos };
 		avanzar(this.jugador, this.entrada, dt, mundo);
 		if (this.jugador.pos.y < this.plantilla.limiteCaida) this.volverAlInicio();
+		else if (this.umbral?.activo && !this.cruzoPortal && cruzaArco(antes, this.jugador.pos)) this.cruzoPortal = true;
 	}
 
 	volverAlInicio(): void {
@@ -115,6 +145,43 @@ export class Partida {
 		if (this.plantilla.protegidas.has(`${x},${y},${z}`)) return { ok: false, motivo: 'protegido' };
 		this.cambiar(x, y, z, 0);
 		return { ok: true, celda: [x, y, z] };
+	}
+
+	/** Lo del Umbral que se puede tocar ahora (manzanita o arco), o null. */
+	interaccion(): Interaccion | null {
+		if (!this.umbral) return null;
+		return elegirUmbral(this.ojos(), this.direccion(), this.umbral, this.terreno, this.plantilla.obstaculos);
+	}
+
+	/**
+	 * Toca lo que se mira. Se revalida al momento: si se pasa `esperado` (lo que se mostró al
+	 * apretar) y ya no es lo que se mira, no hace nada. Repetir no suma.
+	 */
+	interactuar(esperado?: IdUmbral): Toque | null {
+		const i = this.interaccion();
+		if (!i || !this.umbral || (esperado && i.id !== esperado)) return null;
+		return this.aplicar(i.id);
+	}
+
+	/** Dónde está cada manzanita pendiente; null si una edición la dejó sin sitio. */
+	manzanas(): { lugar: Lugar; posicion: Vec3 | null }[] {
+		if (!this.umbral) return [];
+		return faltan(this.umbral).map((lugar) => ({ lugar, posicion: posicionManzana(lugar, this.terreno, this.plantilla.obstaculos) }));
+	}
+
+	/** Desde la mochila: recoger una manzanita que quedó sin sitio, o activar el arco estando cerca. */
+	desdeMochila(id: IdUmbral): Toque | null {
+		if (!this.umbral) return null;
+		if (id === 'arco') return cercaDelArco(this.jugador.pos) ? this.aplicar('arco') : null;
+		const m = this.manzanas().find((x) => x.lugar === id);
+		return m && !m.posicion ? this.aplicar(id) : null;
+	}
+
+	private aplicar(id: IdUmbral): Toque {
+		const antes = this.umbral!;
+		const estado = usarUmbral(antes, id);
+		this.umbral = estado;
+		return { id, cambio: estado !== antes, estado };
 	}
 
 	/** Sectores que cambiaron desde la última vez que se preguntó (para volver a dibujarlos). */

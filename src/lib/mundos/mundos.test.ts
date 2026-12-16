@@ -7,8 +7,10 @@ import {
 	desdeArchivo,
 	nombreDeArchivo,
 	ErrorDeArchivo,
-	plantillaDe
+	plantillaDe,
+	conProgreso
 } from './mundo';
+import { colaDeGuardado } from './guardado';
 import { almacenEnMemoria } from './almacen';
 import { huella, Partida } from '@myria/nucleo';
 import { cuandoSeEdito } from './fechas';
@@ -158,5 +160,83 @@ describe('cuándo se editó', () => {
 		expect(cuandoSeEdito(AHORA - 20 * hora, AHORA, 'America/Panama')).toBe('Editado ayer');
 		expect(cuandoSeEdito(AHORA - 3 * 24 * hora, AHORA, 'America/Panama')).toBe('Editado hace 3 días');
 		expect(cuandoSeEdito(Date.UTC(2026, 0, 5, 17), AHORA, 'America/Panama')).toBe('Editado el 5 de enero de 2026');
+	});
+});
+
+describe('progreso de «Despierta el Umbral» por mundo', () => {
+	const progreso = { v: 1, tomadas: ['escalera', 'agua'], activo: false };
+
+	test('un mundo sin progreso (los ya guardados) abre en el estado inicial', () => {
+		const m = crearMundo('Viejo', { ahora: AHORA, id: 'a1' });
+		expect(m.umbral).toBeUndefined();
+		expect(new Partida({ plantilla: plantillaDe(m), umbral: m.umbral }).umbral).toEqual({ v: 1, tomadas: [], activo: false });
+		const abierto = desdeArchivo(aArchivo(m), { ahora: AHORA, id: 'b1' });
+		expect(abierto.mundo.umbral).toBeUndefined();
+	});
+
+	test('exportar y reimportar conserva el progreso, también uno de una versión futura', () => {
+		const m = conProgreso(crearMundo('Con frutas', { ahora: AHORA, id: 'a1' }), progreso);
+		const abierto = desdeArchivo(aArchivo(m), { ahora: AHORA, id: 'b1' });
+		expect(abierto.mundo.umbral).toEqual(progreso);
+		const futuro = { v: 7, algo: [1, 2] };
+		const otro = desdeArchivo(aArchivo(conProgreso(m, futuro)), { ahora: AHORA, id: 'b2' });
+		expect(otro.mundo.umbral).toEqual(futuro);
+		expect(new Partida({ umbral: otro.mundo.umbral }).umbral).toBeNull();
+	});
+
+	test('un progreso dañado en el archivo se descarta sin rechazar el mundo', () => {
+		const texto = aArchivo(crearMundo('Raro', { ahora: AHORA, id: 'a1' })).replace('"formato"', '"umbral": "x",\n  "formato"');
+		expect(desdeArchivo(texto, { ahora: AHORA, id: 'b1' }).mundo.umbral).toBeUndefined();
+	});
+
+	test('guardar bloques conserva el progreso, y cada mundo lleva el suyo', async () => {
+		const almacen = almacenEnMemoria();
+		const a = conProgreso(crearMundo('A', { ahora: AHORA, id: 'a' }), progreso);
+		const b = crearMundo('B', { ahora: AHORA, id: 'b' });
+		await almacen.guardar(a);
+		await almacen.guardar(b);
+		await almacen.guardarBloques(a, new Partida().guardar(), AHORA + 5);
+		const lista = await almacen.listar();
+		expect(lista.find((m) => m.id === 'a')?.umbral).toEqual(progreso);
+		expect(lista.find((m) => m.id === 'b')?.umbral).toBeUndefined();
+	});
+});
+
+describe('cola de guardado', () => {
+	test('una escritura a la vez, y los pedidos que llegan mientras tanto se juntan', async () => {
+		let activas = 0;
+		let maximo = 0;
+		let escrituras = 0;
+		const cola = colaDeGuardado(async () => {
+			activas++;
+			maximo = Math.max(maximo, activas);
+			await new Promise((r) => setTimeout(r, 5));
+			escrituras++;
+			activas--;
+		}, () => {});
+		await Promise.all([cola.pedir(), cola.pedir(), cola.pedir(), cola.pedir()]);
+		expect(maximo).toBe(1);
+		expect(escrituras).toBe(2);
+		expect(cola.pendiente).toBe(false);
+	});
+
+	test('si falla, avisa una sola vez, queda pendiente y se recupera al reintentar', async () => {
+		let falla = true;
+		let avisos = 0;
+		let escrituras = 0;
+		const cola = colaDeGuardado(async () => {
+			if (falla) throw new Error('sin espacio');
+			escrituras++;
+		}, () => avisos++);
+		await cola.pedir();
+		await cola.pedir();
+		expect(avisos).toBe(1);
+		expect(cola.pendiente).toBe(true);
+		expect(cola.fallando).toBe(true);
+		falla = false;
+		await cola.reintentar();
+		expect(escrituras).toBe(1);
+		expect(cola.pendiente).toBe(false);
+		expect(cola.fallando).toBe(false);
 	});
 });
