@@ -7,7 +7,7 @@ import { avanzar, cajaDelCuerpo, ENTRADA_QUIETA, JUGADOR, type Cuerpo, type Entr
 import { islaUmbral, type Plantilla } from './isla-umbral';
 import { CLAVE_KIT, islaUmbralKit } from './isla-umbral-kit';
 import { apuntar, type Objetivo } from './rayo';
-import { claveSector, LADO, sectorDe, type Terreno } from './terreno';
+import { claveSector, sectorDe, type Terreno } from './terreno';
 
 export type Motivo = 'sin-objetivo' | 'jugador' | 'obstaculo' | 'ocupado' | 'fuera' | 'protegido' | 'material';
 export type Resultado = { ok: true; celda: [number, number, number] } | { ok: false; motivo: Motivo };
@@ -131,19 +131,13 @@ export class Partida {
 
 	private cambiar(x: number, y: number, z: number, valor: number) {
 		this.terreno.poner(x, y, z, valor);
-		// El sector de la celda y, si está en un borde, el vecino (sus caras visibles cambian).
-		const [sx, sy, sz] = sectorDe(x, y, z);
-		this.sucios.add(claveSector(sx, sy, sz));
-		const local = [x - sx * LADO, y - sy * LADO, z - sz * LADO];
-		const s = [sx, sy, sz];
-		for (let i = 0; i < 3; i++) {
-			for (const lado of [-1, 1]) {
-				if ((lado < 0 && local[i] === 0) || (lado > 0 && local[i] === LADO - 1)) {
-					const v = [...s];
-					v[i] += lado;
-					this.sucios.add(claveSector(v[0], v[1], v[2]));
+		// Los sectores de la celda y de sus 26 vecinas: el césped con volumen se redondea
+		// según las celdas de alrededor, diagonales incluidas, y cada cubo muestra u oculta caras.
+		for (let dx = -1; dx <= 1; dx++)
+			for (let dy = -1; dy <= 1; dy++)
+				for (let dz = -1; dz <= 1; dz++) {
+					const [sx, sy, sz] = sectorDe(x + dx, y + dy, z + dz);
+					this.sucios.add(claveSector(sx, sy, sz));
 				}
-			}
-		}
 	}
 }

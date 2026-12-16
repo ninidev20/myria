@@ -16,6 +16,7 @@ import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit
 import { crearNubes, type Nubes } from './nubes';
 import { brotesDeSector } from './pasto';
 import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Viento } from './vegetacion';
+import { DETALLES } from './cesped';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
@@ -187,7 +188,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		}
 		sectores.delete(clave);
 		const [sx, sy, sz] = clave.split(',').map(Number);
-		const { opaca, vidrio } = mallaDeSector(partida.terreno, sx, sy, sz, kit?.tapadas);
+		const { opaca, vidrio } = mallaDeSector(partida.terreno, sx, sy, sz, kit?.tapadas, DETALLES[perfil.cesped]);
 		const mallas: THREE.Mesh[] = [];
 		if (opaca.caras) {
 			const m = new THREE.Mesh(geometria(opaca), listaOpaca);
@@ -474,8 +475,11 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		},
 		cambiarCalidad(calidad) {
 			if (PERFILES[calidad] === perfil) return;
+			const antes = perfil.cesped;
 			perfil = PERFILES[calidad];
 			aplicarPerfil();
+			// El césped cambia de redondez: se vuelven a mallar los sectores (es rápido, unos 60 ms la isla).
+			if (perfil.cesped !== antes) for (const clave of [...sectores.keys()]) dibujarSector(clave);
 			canvas.dataset.kit = 'cargando';
 			void asegurar();
 		},

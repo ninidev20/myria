@@ -25,12 +25,14 @@ export type Perfil = {
 	flores: number;
 	/** Cuántas nubes, de 0 a 1. */
 	nubes: number;
+	/** Qué tan redondos salen los cantos del césped con volumen (más curva, más triángulos). */
+	cesped: Calidad;
 };
 
 export const PERFILES: Record<Calidad, Perfil> = {
-	bajo: { pixeles: 1, antialias: false, sombras: 0, sombraSuave: false, texturas: 512, relieve: false, plantas: true, pasto: 5, flores: 0.3, nubes: 0.5 },
-	medio: { pixeles: 1.5, antialias: false, sombras: 1024, sombraSuave: false, texturas: 512, relieve: true, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8 },
-	alto: { pixeles: 2, antialias: true, sombras: 2048, sombraSuave: true, texturas: 1024, relieve: true, plantas: true, pasto: 22, flores: 1, nubes: 1 }
+	bajo: { pixeles: 1, antialias: false, sombras: 0, sombraSuave: false, texturas: 512, relieve: false, plantas: true, pasto: 5, flores: 0.3, nubes: 0.5, cesped: 'bajo' },
+	medio: { pixeles: 1.5, antialias: false, sombras: 1024, sombraSuave: false, texturas: 512, relieve: true, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8, cesped: 'medio' },
+	alto: { pixeles: 2, antialias: true, sombras: 2048, sombraSuave: true, texturas: 1024, relieve: true, plantas: true, pasto: 22, flores: 1, nubes: 1, cesped: 'alto' }
 };
 
 export const esCalidad = (v: unknown): v is Calidad => typeof v === 'string' && (CALIDADES as readonly string[]).includes(v);

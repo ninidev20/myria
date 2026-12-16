@@ -146,6 +146,17 @@ describe('construir', () => {
 		expect(p.cambios()).toEqual([]);
 	});
 
+	test('un cambio en la esquina de un sector vuelve a dibujar también los sectores en diagonal', () => {
+		const p = enLaExplanada();
+		p.cambios();
+		// El césped con volumen se redondea mirando las 26 celdas de alrededor.
+		(p as unknown as { cambiar(x: number, y: number, z: number, v: number): void }).cambiar(15, 15, 15, AMBAR);
+		const lista = p.cambios();
+		expect(lista).toContain('1,1,1');
+		expect(lista).toContain('0,0,0');
+		expect(lista.length).toBe(8);
+	});
+
 	test('quitar borra el bloque apuntado', () => {
 		const p = enLaExplanada();
 		const obj = p.objetivo()!;
