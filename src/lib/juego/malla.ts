@@ -8,8 +8,9 @@
 //   cada grupo con su textura; el color sale de la textura y del material, no del vértice.
 // - Cada vértice lleva oclusión ambiental (las esquinas cóncavas se oscurecen, en `colores`) y un
 //   «bisel»: coordenadas por cara para que el sombreado sugiera el microbisel de la cerámica.
-// - Las caras de arriba tapadas por una losa o un peldaño del decorado no se dibujan (así no
-//   parpadean contra la losa).
+// - Las caras de arriba tapadas por una losa, un peldaño o la poza van en grupos aparte
+//   (`cubierta`), que la escena dibuja un poco hacia atrás en profundidad: así no parpadean contra
+//   la losa, y por el bisel redondeado del borde de la losa se ve piso y no el vacío de abajo.
 import { AIRE, esTransparente, JADE, LADO, material, type Terreno } from '@myria/nucleo';
 
 /** Superficies del kit (texturas/materiales.json), en el orden de sus índices. */
@@ -30,7 +31,7 @@ export function superficieDe(valor: number, arriba: boolean): number {
 	return [0, 0, 1, 2, 4, 5, 6][valor] ?? 0;
 }
 
-export type Grupo = { superficie: number; inicio: number; cuenta: number };
+export type Grupo = { superficie: number; cubierta: boolean; inicio: number; cuenta: number };
 
 export type Malla = {
 	posiciones: Float32Array;
@@ -71,10 +72,11 @@ class Constructor {
 	normales: number[] = [];
 	colores: number[] = [];
 	bisel: number[] = [];
-	indices: number[][] = SUPERFICIES.map(() => []);
+	/** Una lista por superficie y otra por superficie cubierta (desde `SUPERFICIES.length`). */
+	indices: number[][] = [...SUPERFICIES, ...SUPERFICIES].map(() => []);
 	caras = 0;
 
-	cara(x: number, y: number, z: number, c: Cara, superficie: number, fuerzaBisel: number, ao: number[]) {
+	cara(x: number, y: number, z: number, c: Cara, superficie: number, fuerzaBisel: number, ao: number[], cubierta = false) {
 		const base = this.posiciones.length / 3;
 		for (let i = 0; i < 4; i++) {
 			const e = c.esquinas[i];
@@ -85,7 +87,7 @@ class Constructor {
 			this.bisel.push(UV[i][0], UV[i][1], fuerzaBisel);
 		}
 		// Se parte el cuadro por la diagonal que deja la sombra más pareja.
-		const destino = this.indices[superficie];
+		const destino = this.indices[superficie + (cubierta ? SUPERFICIES.length : 0)];
 		if (ao[0] + ao[2] > ao[1] + ao[3]) destino.push(base, base + 1, base + 2, base, base + 2, base + 3);
 		else destino.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
 		this.caras++;
@@ -94,9 +96,10 @@ class Constructor {
 	cerrar(): Malla {
 		const grupos: Grupo[] = [];
 		let inicio = 0;
-		this.indices.forEach((lista, superficie) => {
+		this.indices.forEach((lista, i) => {
 			if (!lista.length) return;
-			grupos.push({ superficie, inicio, cuenta: lista.length });
+			const cubierta = i >= SUPERFICIES.length;
+			grupos.push({ superficie: i % SUPERFICIES.length, cubierta, inicio, cuenta: lista.length });
 			inicio += lista.length;
 		});
 		return {
@@ -149,11 +152,11 @@ export function mallaDeSector(
 					const [nx, ny, nz] = c.normal;
 					if (!caraVisible(v, terreno.leer(x + nx, y + ny, z + nz))) continue;
 					const arriba = ny === 1;
-					if (arriba && tapadas.has(`${x},${y},${z}`)) continue;
+					const cubierta = arriba && tapadas.has(`${x},${y},${z}`);
 					// El pasto y la tierra son orgánicos: sin microbisel. La cerámica y la piedra sí.
 					const fuerza = v === JADE ? 0 : m.opacidad !== undefined ? 0.4 : 1;
 					const ao = c.esquinas.map((e) => oclusion(solido, x, y, z, c.normal, e));
-					destino.cara(x, y, z, c, superficieDe(v, arriba), fuerza, ao);
+					destino.cara(x, y, z, c, superficieDe(v, arriba), fuerza, ao, cubierta);
 				}
 			}
 

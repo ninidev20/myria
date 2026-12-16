@@ -40,6 +40,11 @@ type Opciones = {
 	ao?: boolean;
 	/** Microbisel sugerido en el sombreado (atributo `bisel` de la malla de bloques). */
 	bisel?: boolean;
+	/**
+	 * Se dibuja un poco hacia atrás en profundidad: para el piso bajo una losa, que así nunca
+	 * parpadea contra ella y aun así tapa el vacío que deja ver el bisel del borde.
+	 */
+	atras?: boolean;
 };
 
 export function materialTriplanar(o: Opciones): Triplanar {
@@ -47,7 +52,10 @@ export function materialTriplanar(o: Opciones): Triplanar {
 		color: o.color,
 		roughness: o.aspereza,
 		metalness: 0,
-		vertexColors: !!o.ao
+		vertexColors: !!o.ao,
+		polygonOffset: !!o.atras,
+		polygonOffsetFactor: o.atras ? 2 : 0,
+		polygonOffsetUnits: o.atras ? 4 : 0
 	});
 	const uniforms = {
 		mapaTri: { value: BLANCA as THREE.Texture },

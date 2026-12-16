@@ -69,17 +69,28 @@ describe('malla de un sector', () => {
 		expect(total).toBe(opaca.indices.length);
 	});
 
-	test('la cara de arriba tapada por una losa no se dibuja', () => {
+	test('la cara de arriba bajo una losa se dibuja en su propio grupo, para que el bisel no deje ver el vacío', () => {
 		const t = new Terreno();
 		t.poner(3, 3, 3, MARFIL);
-		expect(mallaDeSector(t, 0, 0, 0, new Set(['3,3,3'])).opaca.caras).toBe(5);
+		const { opaca } = mallaDeSector(t, 0, 0, 0, new Set(['3,3,3']));
+		expect(opaca.caras).toBe(6);
+		const cubiertas = opaca.grupos.filter((g) => g.cubierta);
+		expect(cubiertas).toEqual([{ superficie: SUPERFICIES.indexOf('piedra-crema'), cubierta: true, inicio: 30, cuenta: 6 }]);
+
 		const p = new Partida();
 		const tapadas = (p.plantilla.decorado as DecoradoKit).tapadas;
-		let diferencia = 0;
+		let caras = 0;
+		let carasSin = 0;
+		let bajoLosa = 0;
 		for (const clave of p.terreno.claves()) {
 			const [sx, sy, sz] = clave.split(',').map(Number);
-			diferencia += mallaDeSector(p.terreno, sx, sy, sz).opaca.caras - mallaDeSector(p.terreno, sx, sy, sz, tapadas).opaca.caras;
+			const m = mallaDeSector(p.terreno, sx, sy, sz, tapadas).opaca;
+			caras += m.caras;
+			carasSin += mallaDeSector(p.terreno, sx, sy, sz).opaca.caras;
+			bajoLosa += m.grupos.filter((g) => g.cubierta).reduce((n, g) => n + g.cuenta / 6, 0);
 		}
-		expect(diferencia).toBe(tapadas.size);
+		// Ninguna cara falta: bajo cada losa, peldaño o poza hay piso, aunque no se vea.
+		expect(caras).toBe(carasSin);
+		expect(bajoLosa).toBe(tapadas.size);
 	});
 });
