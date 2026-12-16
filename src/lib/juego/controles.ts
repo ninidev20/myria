@@ -1,5 +1,5 @@
 // Traducción de teclas, palanca y arrastres a lo que entiende la partida. Sin DOM, para probarla.
-import type { Entrada } from '@myria/nucleo';
+import { MANZANAS, type Entrada, type EstadoUmbral, type IdUmbral, type Lugar, type Toque } from '@myria/nucleo';
 
 export type Palanca = { x: number; y: number };
 
@@ -38,3 +38,37 @@ export function mirarCon(giro: number, inclinacion: number, dx: number, dy: numb
 	if (nuevo < 0) nuevo += vuelta;
 	return [nuevo, Math.max(-1.5, Math.min(1.5, inclinacion - dy * factor))];
 }
+
+// --- Despierta el Umbral: qué dice el botón de acción y qué aviso sale al tocar. ---
+
+/** En el celular: explorar (acción principal) o construir (poner, quitar y material). */
+export type Modo = 'explorar' | 'construir';
+
+/** Etiqueta del botón de acción (E en la compu) para lo que se mira; null si no hay nada que hacer. */
+export function accionDe(id: IdUmbral | null, e: EstadoUmbral | null): 'Recoger' | 'Examinar' | 'Activar' | null {
+	if (!id || !e || e.activo) return null;
+	if (id !== 'arco') return 'Recoger';
+	return e.tomadas.length === MANZANAS.length ? 'Activar' : 'Examinar';
+}
+
+const faltanTexto = (n: number) => (n === 1 ? 'Falta 1 manzanita' : `Faltan ${n} manzanitas`);
+
+/** El aviso después de tocar. Se entiende sin sonido ni animación. */
+export function avisoDe(t: Toque): string {
+	const n = t.estado.tomadas.length;
+	if (t.id === 'arco') {
+		if (t.estado.activo) return t.cambio ? 'El Umbral despertó' : 'El portal está abierto';
+		return faltanTexto(MANZANAS.length - n);
+	}
+	if (!t.cambio) return `Manzanitas ${n} / ${MANZANAS.length}`;
+	return n === MANZANAS.length ? `Manzanitas ${n} / ${MANZANAS.length} · Vuelve al arco` : `Manzanitas ${n} / ${MANZANAS.length}`;
+}
+
+/** La pista del arco: un solo sitio pendiente, dicho como lo diría alguien de la isla. */
+export const PISTAS: Record<Lugar, string> = {
+	escalera: 'Busca entre las flores, junto al primer peldaño.',
+	arbol: 'Rodea el tronco del árbol grande: algo brilla detrás de una raíz.',
+	agua: 'Mira en la orilla, junto a la caída de agua.'
+};
+
+export const NOMBRES_LUGAR: Record<Lugar, string> = { escalera: 'Peldaños', arbol: 'Árbol', agua: 'Orilla' };

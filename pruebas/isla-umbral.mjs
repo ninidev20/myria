@@ -1,4 +1,5 @@
-// Prueba en navegador de Isla Umbral (paquete de Arais, tickets #7, #8, #10, #11 y #22).
+// Prueba en navegador de Isla Umbral (paquete de Arais, tickets #7, #8, #10, #11 y #22, y
+// «Despierta el Umbral»: mochila con B y Esc, modo Explorar / Construir en el celular).
 // Necesita la app servida (`bun run build && bun run preview`) y un Chromium:
 //   CHROMIUM=/ruta/a/chrome BASE=http://127.0.0.1:4173 bun run prueba:navegador
 // Revisa: abrir desde Mis mundos, pausa con Esc, poner/quitar con los botones táctiles,
@@ -51,6 +52,14 @@ const resultado = {};
   await p.screenshot({ path: `${OUT}/escritorio-camino.png` });
   await p.keyboard.press('3');
   resultado.ranuraEscritorio = await p.locator('.ranura.activa').getAttribute('aria-label');
+  // B abre la mochila; Esc la cierra primero, sin pausar.
+  await p.keyboard.press('KeyB');
+  await p.waitForTimeout(300);
+  resultado.mochilaAbierta = await p.locator('dialog.dialogo-mochila[open]').count();
+  await p.screenshot({ path: `${OUT}/escritorio-mochila.png` });
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  resultado.mochilaCerroSinPausa = (await p.locator('dialog[open]').count()) === 0;
   await p.keyboard.press('Escape');
   await p.waitForTimeout(300);
   resultado.pausaAbierta = await p.locator('dialog[open]').count();
@@ -70,6 +79,10 @@ const resultado = {};
   for (let y = 390; y <= 500; y += 10) { await toque('touchMove', y); await p.waitForTimeout(16); }
   await toque('touchEnd');
   await p.waitForTimeout(300);
+  // En el celular se empieza explorando: se pasa a Construir y se elige el material en la cuadrícula.
+  resultado.explorarSinPoner = (await p.getByRole('button', { name: 'Poner bloque' }).count()) === 0;
+  await p.getByRole('button', { name: /^Modo: Explorar/ }).tap();
+  await p.getByRole('button', { name: /^Material:/ }).tap();
   await p.getByRole('button', { name: 'Pizarra azul' }).tap();
   await p.getByRole('button', { name: 'Poner bloque' }).tap();
   await p.waitForTimeout(300);
@@ -88,6 +101,7 @@ const resultado = {};
   for (let y = 390; y <= 500; y += 10) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y }] }); await p.waitForTimeout(16); }
   await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await p.waitForTimeout(300);
+  await p.getByRole('button', { name: /^Modo: Explorar/ }).tap();
   await p.getByRole('button', { name: 'Quitar bloque' }).tap();
   await p.waitForTimeout(1500);
   resultado.quitarCambia = (await leerBloques(p)) !== despues;
@@ -125,6 +139,9 @@ await navegador.close();
 const fallas = [];
 if (resultado.tiempos?.jugable == null) fallas.push('no se marcó el momento jugable');
 if (!resultado.pausaAbierta) fallas.push('Esc no abrió la pausa');
+if (!resultado.mochilaAbierta) fallas.push('B no abrió la mochila');
+if (!resultado.mochilaCerroSinPausa) fallas.push('Esc no cerró primero la mochila');
+if (!resultado.explorarSinPoner) fallas.push('el celular no empezó en Explorar');
 if (!resultado.guardoAlPoner) fallas.push('poner bloques no se guardó');
 if (!resultado.persisteAlReabrir) fallas.push('lo construido no siguió al reabrir');
 if (!resultado.quitarCambia) fallas.push('quitar un bloque no cambió el mundo');

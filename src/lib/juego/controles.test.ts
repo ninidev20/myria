@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { entradaDe, mirarCon, vectorDePalanca } from './controles';
+import { accionDe, avisoDe, entradaDe, mirarCon, PISTAS, vectorDePalanca } from './controles';
+import { MANZANAS, type EstadoUmbral } from '@myria/nucleo';
 
 const quieta = { x: 0, y: 0 };
 
@@ -31,5 +32,31 @@ describe('controles', () => {
 		expect(giro).toBeCloseTo(Math.PI * 2 - 0.1);
 		expect(mirarCon(0, 0, 0, -1000, 0.01)[1]).toBe(1.5);
 		expect(mirarCon(0, 0, 0, 1000, 0.01)[1]).toBe(-1.5);
+	});
+});
+
+describe('acción y avisos del Umbral', () => {
+	const inicial: EstadoUmbral = { v: 1, tomadas: [], activo: false };
+	const tres: EstadoUmbral = { v: 1, tomadas: [...MANZANAS], activo: false };
+
+	test('el botón dice Recoger, Examinar o Activar según lo que se mira', () => {
+		expect(accionDe(null, inicial)).toBeNull();
+		expect(accionDe('agua', inicial)).toBe('Recoger');
+		expect(accionDe('arco', inicial)).toBe('Examinar');
+		expect(accionDe('arco', tres)).toBe('Activar');
+		expect(accionDe('arco', { ...tres, activo: true })).toBeNull();
+		expect(accionDe('arco', null)).toBeNull();
+	});
+
+	test('los avisos cuentan las manzanitas y lo que falta', () => {
+		expect(avisoDe({ id: 'escalera', cambio: true, estado: { v: 1, tomadas: ['escalera'], activo: false } })).toBe('Manzanitas 1 / 3');
+		expect(avisoDe({ id: 'agua', cambio: true, estado: tres })).toBe('Manzanitas 3 / 3 · Vuelve al arco');
+		expect(avisoDe({ id: 'arco', cambio: false, estado: { v: 1, tomadas: ['agua'], activo: false } })).toBe('Faltan 2 manzanitas');
+		expect(avisoDe({ id: 'arco', cambio: false, estado: { v: 1, tomadas: ['agua', 'arbol'], activo: false } })).toBe('Falta 1 manzanita');
+		expect(avisoDe({ id: 'arco', cambio: true, estado: { ...tres, activo: true } })).toBe('El Umbral despertó');
+	});
+
+	test('hay una pista para cada sitio', () => {
+		for (const m of MANZANAS) expect(PISTAS[m].length).toBeGreaterThan(10);
 	});
 });
