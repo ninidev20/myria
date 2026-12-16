@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { MARFIL, Partida, Terreno, VIDRIO } from '@myria/nucleo';
-import { caraVisible, mallaDeSector } from './malla';
+import { JADE, MARFIL, Partida, Terreno, VIDRIO, type DecoradoKit } from '@myria/nucleo';
+import { caraVisible, mallaDeSector, SUPERFICIES } from './malla';
 
 describe('malla de un sector', () => {
 	test('un cubo solo tiene seis caras', () => {
@@ -57,5 +57,29 @@ describe('malla de un sector', () => {
 		}
 		// Muchos menos que 6 por bloque: las caras internas no se dibujan.
 		expect(caras).toBeLessThan(t.contar() * 1.5);
+	});
+
+	test('el jade lleva pasto arriba y tierra a los lados, cada uno en su grupo', () => {
+		const t = new Terreno();
+		t.poner(3, 3, 3, JADE);
+		const { opaca } = mallaDeSector(t, 0, 0, 0);
+		const por = Object.fromEntries(opaca.grupos.map((g) => [SUPERFICIES[g.superficie], g.cuenta / 6]));
+		expect(por).toEqual({ 'pasto-superior': 1, 'tierra-lateral': 5 });
+		const total = opaca.grupos.reduce((n, g) => n + g.cuenta, 0);
+		expect(total).toBe(opaca.indices.length);
+	});
+
+	test('la cara de arriba tapada por una losa no se dibuja', () => {
+		const t = new Terreno();
+		t.poner(3, 3, 3, MARFIL);
+		expect(mallaDeSector(t, 0, 0, 0, new Set(['3,3,3'])).opaca.caras).toBe(5);
+		const p = new Partida();
+		const tapadas = (p.plantilla.decorado as DecoradoKit).tapadas;
+		let diferencia = 0;
+		for (const clave of p.terreno.claves()) {
+			const [sx, sy, sz] = clave.split(',').map(Number);
+			diferencia += mallaDeSector(p.terreno, sx, sy, sz).opaca.caras - mallaDeSector(p.terreno, sx, sy, sz, tapadas).opaca.caras;
+		}
+		expect(diferencia).toBe(tapadas.size);
 	});
 });

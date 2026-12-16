@@ -4,18 +4,44 @@
 // - Una malla por sector y no un objeto por cubo; nunca se dibujan caras internas.
 // - El vidrio va aparte (transparente). Entre dos vidrios no hay cara; un bloque opaco
 //   junto al vidrio sí muestra su cara, para verse a través.
-// - Cada vértice lleva oclusión ambiental (las esquinas cóncavas se oscurecen) y un «bisel»:
-//   coordenadas por cara para que el sombreado sugiera el microbisel de la cerámica.
-import { AIRE, esTransparente, LADO, material, type Terreno } from '@myria/nucleo';
+// - Las caras se agrupan por superficie del kit (pasto, tierra, piedra crema...), para dibujar
+//   cada grupo con su textura; el color sale de la textura y del material, no del vértice.
+// - Cada vértice lleva oclusión ambiental (las esquinas cóncavas se oscurecen, en `colores`) y un
+//   «bisel»: coordenadas por cara para que el sombreado sugiera el microbisel de la cerámica.
+// - Las caras de arriba tapadas por una losa o un peldaño del decorado no se dibujan (así no
+//   parpadean contra la losa).
+import { AIRE, esTransparente, JADE, LADO, material, type Terreno } from '@myria/nucleo';
+
+/** Superficies del kit (texturas/materiales.json), en el orden de sus índices. */
+export const SUPERFICIES = [
+	'piedra-crema',
+	'pizarra-verde-azulada',
+	'pasto-superior',
+	'tierra-lateral',
+	'arcilla-mostaza',
+	'piedra-lila',
+	'agua-turquesa'
+] as const;
+export type Superficie = (typeof SUPERFICIES)[number];
+
+/** Qué superficie lleva la cara de un bloque: el jade tiene pasto arriba y tierra a los lados. */
+export function superficieDe(valor: number, arriba: boolean): number {
+	if (valor === JADE) return arriba ? 2 : 3;
+	return [0, 0, 1, 2, 4, 5, 6][valor] ?? 0;
+}
+
+export type Grupo = { superficie: number; inicio: number; cuenta: number };
 
 export type Malla = {
 	posiciones: Float32Array;
 	normales: Float32Array;
+	/** Oclusión ambiental (gris) por vértice. */
 	colores: Float32Array;
 	/** u, v dentro de la cara (0 a 1) y fuerza del bisel (0 = superficie lisa). */
 	bisel: Float32Array;
-	aspereza: Float32Array;
 	indices: Uint32Array;
+	/** Tramos de `indices` por superficie. */
+	grupos: Grupo[];
 	caras: number;
 };
 
@@ -40,56 +66,46 @@ const UV: [number, number][] = [
 ];
 const BRILLO_AO = [0.55, 0.72, 0.86, 1];
 
-/** sRGB (#RRGGBB) a lineal, que es lo que espera el sombreado. */
-export function lineal(hex: string): [number, number, number] {
-	const n = parseInt(hex.slice(1), 16);
-	return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
-		const s = c / 255;
-		return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-	}) as [number, number, number];
-}
-
-const colores = new Map<string, [number, number, number]>();
-const colorDe = (hex: string) => {
-	let c = colores.get(hex);
-	if (!c) colores.set(hex, (c = lineal(hex)));
-	return c;
-};
-
 class Constructor {
 	posiciones: number[] = [];
 	normales: number[] = [];
 	colores: number[] = [];
 	bisel: number[] = [];
-	aspereza: number[] = [];
-	indices: number[] = [];
+	indices: number[][] = SUPERFICIES.map(() => []);
 	caras = 0;
 
-	cara(x: number, y: number, z: number, c: Cara, color: [number, number, number], fuerzaBisel: number, aspereza: number, ao: number[]) {
+	cara(x: number, y: number, z: number, c: Cara, superficie: number, fuerzaBisel: number, ao: number[]) {
 		const base = this.posiciones.length / 3;
 		for (let i = 0; i < 4; i++) {
 			const e = c.esquinas[i];
 			this.posiciones.push(x + e[0], y + e[1], z + e[2]);
 			this.normales.push(...c.normal);
 			const b = BRILLO_AO[ao[i]];
-			this.colores.push(color[0] * b, color[1] * b, color[2] * b);
+			this.colores.push(b, b, b);
 			this.bisel.push(UV[i][0], UV[i][1], fuerzaBisel);
-			this.aspereza.push(aspereza);
 		}
 		// Se parte el cuadro por la diagonal que deja la sombra más pareja.
-		if (ao[0] + ao[2] > ao[1] + ao[3]) this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-		else this.indices.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+		const destino = this.indices[superficie];
+		if (ao[0] + ao[2] > ao[1] + ao[3]) destino.push(base, base + 1, base + 2, base, base + 2, base + 3);
+		else destino.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
 		this.caras++;
 	}
 
 	cerrar(): Malla {
+		const grupos: Grupo[] = [];
+		let inicio = 0;
+		this.indices.forEach((lista, superficie) => {
+			if (!lista.length) return;
+			grupos.push({ superficie, inicio, cuenta: lista.length });
+			inicio += lista.length;
+		});
 		return {
 			posiciones: Float32Array.from(this.posiciones),
 			normales: Float32Array.from(this.normales),
 			colores: Float32Array.from(this.colores),
 			bisel: Float32Array.from(this.bisel),
-			aspereza: Float32Array.from(this.aspereza),
-			indices: Uint32Array.from(this.indices),
+			indices: Uint32Array.from(this.indices.flat()),
+			grupos,
 			caras: this.caras
 		};
 	}
@@ -102,7 +118,13 @@ export function caraVisible(propio: number, vecino: number): boolean {
 	return !esTransparente(propio);
 }
 
-export function mallaDeSector(terreno: Terreno, sx: number, sy: number, sz: number): MallasDeSector {
+export function mallaDeSector(
+	terreno: Terreno,
+	sx: number,
+	sy: number,
+	sz: number,
+	tapadas: ReadonlySet<string> = new Set()
+): MallasDeSector {
 	const opaca = new Constructor();
 	const vidrio = new Constructor();
 	const ox = sx * LADO;
@@ -127,11 +149,11 @@ export function mallaDeSector(terreno: Terreno, sx: number, sy: number, sz: numb
 					const [nx, ny, nz] = c.normal;
 					if (!caraVisible(v, terreno.leer(x + nx, y + ny, z + nz))) continue;
 					const arriba = ny === 1;
-					const color = colorDe(arriba && m.superior ? m.superior : m.color);
-					// La superficie jade se lee como color liso: sin bisel en su cara de arriba.
-					const fuerza = arriba && m.superior ? 0 : m.opacidad !== undefined ? 0.4 : 1;
+					if (arriba && tapadas.has(`${x},${y},${z}`)) continue;
+					// El pasto y la tierra son orgánicos: sin microbisel. La cerámica y la piedra sí.
+					const fuerza = v === JADE ? 0 : m.opacidad !== undefined ? 0.4 : 1;
 					const ao = c.esquinas.map((e) => oclusion(solido, x, y, z, c.normal, e));
-					destino.cara(x, y, z, c, color, fuerza, m.aspereza, ao);
+					destino.cara(x, y, z, c, superficieDe(v, arriba), fuerza, ao);
 				}
 			}
 
