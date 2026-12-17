@@ -24,7 +24,7 @@
 	let invitacion = $state<{ codigo: string; revision: string; local: boolean; titulo: string } | null>(null);
 	/** La variante guardada en este dispositivo que se juega en vez del juego original (si hay). */
 	let variante = $state<Variante>();
-	const nombre = $derived((variante?.datos.titulo as string | undefined) || ficha?.nombre || '');
+	const nombre = $derived((variante?.datos.titulo as string | undefined) || invitacion?.titulo || ficha?.nombre || '');
 
 	const ERRORES: Record<string, string> = {
 		caducado: 'Este link de invitación ya no está abierto: la partida terminó o quien invitó la cerró.',
