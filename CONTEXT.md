@@ -78,6 +78,10 @@ _Evitar_: cursor de bloque
 Una vuelta de un juego, de la cuenta 3, 2, 1 al resultado; la revancha abre otra con la misma gente y la misma configuración.
 _Evitar_: match, nivel
 
+**Variante**:
+Una copia de un juego del catálogo con datos propios (nombre, tema, tiempo, tablero, vueltas) y sin código; se guarda solo en el dispositivo donde se creó, aparte de los mundos, y tiene su propia revisión, así que su link de invitación no sirve para el juego original.
+_Evitar_: experiencia, mod, mapa, copia (eso es de mundos)
+
 **Revisión**:
 La versión de las reglas más una huella de la configuración de la variante; un link de invitación solo sirve para su revisión exacta.
 _Evitar_: build, versión (a secas)
