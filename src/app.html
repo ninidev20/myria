@@ -8,6 +8,19 @@
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<!-- Mudanza a ninidev20.dev: en el subdominio, static/mudanza.js redirige o avisa si hay algo guardado. -->
+		<style>html[data-mudanza] body { visibility: hidden; }</style>
+		<script>
+			(function () {
+				if (location.hostname !== 'myria.ninidev20.dev') return;
+				try { if (sessionStorage.getItem('ninidev20.mudanza.quedarme')) return; } catch (e) {}
+				var html = document.documentElement;
+				html.dataset.mudanza = '';
+				import('%sveltekit.assets%/mudanza.js')
+					.then(function (m) { return m.enviar(); })
+					.catch(function () { delete html.dataset.mudanza; });
+			})();
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
