@@ -608,7 +608,7 @@
 <svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
 <svelte:document onmousemove={alMoverRaton} />
 
-<main class="juego" class:pausa class:libre={puntero === 'libre' && !tactil}>
+<main class="juego pantalla-de-juego" class:pausa class:libre={puntero === 'libre' && !tactil}>
 	<canvas
 		bind:this={lienzo}
 		aria-label="Vista del mundo {nombre}"
@@ -883,8 +883,10 @@
 </dialog>
 
 <style>
-	:global(html:has(.juego)),
-	:global(body:has(.juego)) {
+	/* Solo mientras se juega: una clase única, porque «juego» también la usan las tarjetas de Explorar
+	   y este CSS se queda cargado al volver a otra página (o al precargar el juego). */
+	:global(html:has(.pantalla-de-juego)),
+	:global(body:has(.pantalla-de-juego)) {
 		height: 100%;
 		overflow: hidden;
 		overscroll-behavior: none;
