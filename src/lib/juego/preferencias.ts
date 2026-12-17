@@ -12,8 +12,22 @@ export const PREFERENCIAS_INICIALES: Preferencias = { v: 1, vista: 'primera', pu
 
 type Guardar = Pick<Storage, 'getItem' | 'setItem'>;
 
+/**
+ * Firefox en Linux tiene una falla abierta con el ratón capturado en Wayland: el giro sale lento,
+ * rápido o se desliza solo, según el ratón (bugzilla.mozilla.org, bug 1739598). Ahí la mira fija
+ * no se juega bien y el cursor libre sí, así que se empieza con el cursor libre.
+ */
+export function fallaMiraFija(agente: string): boolean {
+	return /Firefox\//.test(agente) && /Linux/.test(agente) && !/Android/.test(agente);
+}
+
+/** Con qué puntero se empieza si la persona todavía no eligió uno en este dispositivo. */
+export function punteroInicial(agente: string): Puntero {
+	return fallaMiraFija(agente) ? 'libre' : PREFERENCIAS_INICIALES.puntero;
+}
+
 /** Lee los ajustes; lo que falte, esté dañado o venga de otra versión vuelve al valor inicial. */
-export function leerPreferencias(almacen: Guardar | undefined): Preferencias {
+export function leerPreferencias(almacen: Guardar | undefined, punteroSiNoHay: Puntero = PREFERENCIAS_INICIALES.puntero): Preferencias {
 	let crudo: unknown;
 	try {
 		crudo = JSON.parse(almacen?.getItem(CLAVE_PREFERENCIAS) ?? 'null');
@@ -24,7 +38,7 @@ export function leerPreferencias(almacen: Guardar | undefined): Preferencias {
 	return {
 		v: 1,
 		vista: p.vista === 'tercera' ? 'tercera' : 'primera',
-		puntero: p.puntero === 'libre' ? 'libre' : 'fija'
+		puntero: p.puntero === 'libre' || p.puntero === 'fija' ? p.puntero : punteroSiNoHay
 	};
 }
 

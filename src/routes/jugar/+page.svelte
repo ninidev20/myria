@@ -23,7 +23,9 @@
 	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
+		fallaMiraFija,
 		leerPreferencias,
+		punteroInicial,
 		otraVista,
 		otroPuntero,
 		type Puntero,
@@ -69,6 +71,8 @@
 	// Controles: ajustes de este dispositivo (no de los mundos).
 	let vista = $state<Vista>('primera');
 	let puntero = $state<Puntero>('fija');
+	/** Firefox en Linux gira mal con la mira fija: se avisa en la pausa. */
+	let miraFijaFalla = $state(false);
 	let agacharTactil = $state(false);
 	let agachado = $state(false);
 	let noCabe = $state('');
@@ -112,7 +116,8 @@
 		const id = parametros.get('mundo');
 		const guardada = Number(localStorage.getItem('myria.sensibilidad'));
 		if (guardada >= 0.4 && guardada <= 2.5) sensibilidad = guardada;
-		const preferencias = leerPreferencias(localStorage);
+		const preferencias = leerPreferencias(localStorage, punteroInicial(navigator.userAgent));
+		miraFijaFalla = fallaMiraFija(navigator.userAgent);
 		vista = preferencias.vista;
 		puntero = preferencias.puntero;
 		tactil = matchMedia('(pointer: coarse)').matches;
@@ -866,6 +871,9 @@
 					</label>
 				{/each}
 			</fieldset>
+			{#if miraFijaFalla && puntero === 'fija'}
+				<p class="aviso-puntero">En Firefox con Linux la mira fija puede girar raro por una falla del navegador. Si te pasa, usa el cursor libre.</p>
+			{/if}
 		{/if}
 		<fieldset class="calidad">
 			<legend>Calidad de imagen</legend>
@@ -1535,5 +1543,11 @@
 		.tactil {
 			bottom: max(12px, env(safe-area-inset-bottom));
 		}
+	}
+
+	.aviso-puntero {
+		margin: 0;
+		font-size: 0.85rem;
+		opacity: 0.85;
 	}
 </style>
