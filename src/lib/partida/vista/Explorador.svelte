@@ -3,7 +3,7 @@
 	// Mis mundos (vista 1.ª/3.ª, mira fija o cursor libre, agacharse, palanca táctil). Cada juego
 	// decide qué hacen sus dos acciones y pone sus botones y su información encima.
 	import { onMount, type Snippet } from 'svelte';
-	import type { Partida } from '@myria/nucleo';
+	import type { Entrada, Partida } from '@myria/nucleo';
 	import type { Escena } from '#lib/juego/escena.ts';
 	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
@@ -33,13 +33,20 @@
 		alCuadro?: (dt: number, escena: Escena) => void;
 		/** Si la pantalla de arriba (sala, resultado) tapa el juego: no se mueve ni se apunta. */
 		quieto?: boolean;
+		/**
+		 * Para los juegos que no se caminan (un coche): recibe la palanca o las teclas de cada cuadro
+		 * y mueve a la partida por su cuenta, en lugar de la física de caminar.
+		 */
+		mando?: (entrada: Omit<Entrada, 'giro'>, dt: number) => void;
+		/** Ayuda propia de los controles, en lugar de la de caminar y apuntar. */
+		ayuda?: string;
 		hud?: Snippet;
 		botones?: Snippet;
 		barra?: Snippet;
 		menu?: Snippet;
 	};
 
-	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, hud, botones, barra, menu }: Props = $props();
+	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, hud, botones, barra, menu }: Props = $props();
 
 	let lienzo = $state<HTMLCanvasElement>();
 	let dialogoPausa = $state<HTMLDialogElement>();
@@ -105,8 +112,12 @@
 				const dt = Math.min(0.1, (ahora - antes) / 1000);
 				antes = ahora;
 				if (escena) {
-					partida.mover(detenido() ? { adelante: 0, derecha: 0, saltar: false } : entradaDe(teclas, palanca, saltoTactil, agacharTactil));
-					partida.avanzar(dt);
+					const entrada = detenido() ? { adelante: 0, derecha: 0, saltar: false } : entradaDe(teclas, palanca, saltoTactil, agacharTactil);
+					if (mando) mando(entrada, dt);
+					else {
+						partida.mover(entrada);
+						partida.avanzar(dt);
+					}
 					const cambios = partida.cambios();
 					if (cambios.length) escena.actualizar(cambios);
 					alCuadro?.(dt, escena);
@@ -381,7 +392,9 @@
 				<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
 			</span>
 
-			{#if puntero === 'libre'}
+			{#if ayuda}
+				<p class="pista">{ayuda}</p>
+			{:else if puntero === 'libre'}
 				<p class="pista">
 					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario}, arrastra para girar <span>/</span> V · Vista <span>/</span> C · Mira fija
 				</p>
@@ -409,6 +422,7 @@
 					<span style="transform: translate({perilla.x}px, {perilla.y}px)"></span>
 				</div>
 				<div class="acciones">
+					{#if !mando}
 					<button type="button" class="agachar" aria-label="Agacharse" aria-pressed={agacharTactil} onclick={() => (agacharTactil = !agacharTactil)}>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
 					</button>
@@ -422,6 +436,7 @@
 					>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-7-7v15" /></svg>
 					</button>
+					{/if}
 					{@render botones?.()}
 				</div>
 			</div>
