@@ -8,7 +8,7 @@
 	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { GestoDerecho } from '#lib/juego/gesto.ts';
-	import { GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
+	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
 		leerPreferencias,
@@ -228,8 +228,7 @@
 
 	function capturar() {
 		if (!lienzo || detenido() || document.pointerLockElement) return;
-		const pedido = lienzo.requestPointerLock() as unknown as Promise<void> | undefined;
-		pedido?.catch?.(() => {});
+		void capturarRaton(lienzo);
 	}
 
 	function alPulsar(e: KeyboardEvent) {
@@ -266,7 +265,7 @@
 
 	function alMoverRaton(e: MouseEvent) {
 		if (document.pointerLockElement !== lienzo) return;
-		const m = mirada.mover(e.movementX, e.movementY);
+		const m = mirada.mover(e.movementX, e.movementY, { ancho: innerWidth, alto: innerHeight });
 		if (m) girar(m.dx, m.dy, GIRO_RATON);
 	}
 

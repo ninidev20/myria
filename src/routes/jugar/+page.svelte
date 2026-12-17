@@ -20,7 +20,7 @@
 		type Palanca
 	} from '#lib/juego/controles.ts';
 	import { GestoDerecho } from '#lib/juego/gesto.ts';
-	import { GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
+	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
 		leerPreferencias,
@@ -426,9 +426,8 @@
 
 	function capturar() {
 		if (!lienzo || pausa || document.pointerLockElement) return;
-		// Chrome devuelve una promesa; si se niega (p. ej. justo tras soltarla), se pide otro clic.
-		const pedido = lienzo.requestPointerLock() as unknown as Promise<void> | undefined;
-		pedido?.catch?.(() => avisar('Haz clic otra vez para mirar con el ratón.'));
+		// Si se niega (p. ej. justo tras soltarla con Esc), hace falta otro clic.
+		void capturarRaton(lienzo).then((ok) => ok || avisar('Haz clic otra vez para mirar con el ratón.'));
 	}
 
 	// Teclado y ratón.
@@ -483,7 +482,7 @@
 
 	function alMoverRaton(e: MouseEvent) {
 		if (document.pointerLockElement !== lienzo) return;
-		const m = mirada.mover(e.movementX, e.movementY);
+		const m = mirada.mover(e.movementX, e.movementY, { ancho: innerWidth, alto: innerHeight });
 		if (m) girar(m.dx, m.dy, GIRO_RATON);
 	}
 
