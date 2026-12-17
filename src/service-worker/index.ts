@@ -18,11 +18,16 @@ const ligeros = files.filter((f) => !/^\/(portada|arte)\//.test(f) && !f.endsWit
 const PRECARGA = [...build, ...ligeros, ...paginas];
 const FIJOS = new Set([...build, ...files]);
 
+const FIJOS_DE_CODIGO = new Set(build);
+
 sw.addEventListener('install', (evento) => {
 	evento.waitUntil(
 		caches
 			.open(CACHE)
-			.then((cache) => cache.addAll(PRECARGA))
+			// Al instalar no se baja el código (`build`): cada juego y la isla se guardan la primera vez
+			// que se abren (ver `desdeCache`), así la portada no descarga los juegos antes de tiempo y lo
+			// ya abierto sigue sirviendo sin conexión.
+			.then((cache) => cache.addAll(PRECARGA.filter((f) => !FIJOS_DE_CODIGO.has(f))))
 			.then(() => sw.skipWaiting())
 	);
 });
