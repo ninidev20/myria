@@ -7,6 +7,12 @@ export default {
 		compatibilityDate: '2026-12-01',
 		// Dominio propio (decisión de Ricardo, 2026-12-11): al desplegar, Cloudflare crea el DNS y el certificado.
 		domains: ['myria.ninidev20.dev'],
+		// ninidev20.dev/myria (decisión de Ricardo, 2026-12-17; ADR 0015): estas rutas le ganan al dominio
+		// propio del Worker de ninidev20.dev solo en /myria y sirven la copia construida con base /myria.
+		triggers: [
+			{ type: 'fetch', pattern: 'ninidev20.dev/myria', zone: 'ninidev20.dev' },
+			{ type: 'fetch', pattern: 'ninidev20.dev/myria/*', zone: 'ninidev20.dev' }
+		],
 		assets: {
 			notFoundHandling: '404-page'
 		}

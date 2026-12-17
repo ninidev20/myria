@@ -19,6 +19,6 @@ ninidev20.dev y myria.ninidev20.dev son orígenes distintos: cada uno tiene su p
 
 1. El proyecto construye una copia con su base (`/eidos`, `/aevora`…) además de la suya, o solo esa si no tiene subdominio.
 2. Todos sus enlaces y archivos pasan por la base; nada escrito a mano con «/».
-3. Su Worker recibe la ruta `ninidev20.dev/<nombre>` y `ninidev20.dev/<nombre>/*`.
+3. Su Worker recibe la ruta `ninidev20.dev/<nombre>` y `ninidev20.dev/<nombre>/*` en `triggers` de `cloudflare.config.ts` (`{ type: 'fetch', pattern, zone: 'ninidev20.dev' }`), así Workers Builds la crea al desplegar.
 4. Si tiene service worker: alcance en su carpeta y cachés con prefijo propio.
 5. Si guarda datos en el navegador y ya tenía subdominio: exportar/importar y subdominio vivo hasta que la gente se mude.
