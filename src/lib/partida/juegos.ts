@@ -57,6 +57,16 @@ export const JUEGOS: FichaJuego[] = [
 		solo: 'listo',
 		enlace: 'en-prueba',
 		cargar: () => import('./juegos/buscaminas').then((m) => m.modulo)
+	},
+	{
+		id: 'vuelta-al-faro',
+		nombre: 'Vuelta al Faro',
+		descripcion: 'Una carrera de coches alrededor del faro: 3, 2, 1, puertas en orden y tres vueltas.',
+		categoria: 'carreras',
+		jugadores: { min: 1, max: 4 },
+		solo: 'listo',
+		enlace: 'en-prueba',
+		cargar: () => import('./juegos/faro').then((m) => m.modulo)
 	}
 ];
 
