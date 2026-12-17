@@ -8,6 +8,7 @@
 	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { GestoDerecho } from '#lib/juego/gesto.ts';
+	import { GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
 		leerPreferencias,
@@ -64,6 +65,7 @@
 	let agachado = $state(false);
 	let tactil = $state(false);
 	const gesto = new GestoDerecho();
+	const mirada = new MiradaCapturada();
 
 	let escena: Escena | undefined;
 	const teclas = new Set<string>();
@@ -257,12 +259,15 @@
 
 	function alCambiarCaptura() {
 		const ahora = document.pointerLockElement === lienzo;
+		if (ahora && !capturado) mirada.capturado();
 		if (capturado && !ahora && !quieto) pausar();
 		capturado = ahora;
 	}
 
 	function alMoverRaton(e: MouseEvent) {
-		if (document.pointerLockElement === lienzo) girar(e.movementX, e.movementY, 0.0024);
+		if (document.pointerLockElement !== lienzo) return;
+		const m = mirada.mover(e.movementX, e.movementY);
+		if (m) girar(m.dx, m.dy, GIRO_RATON);
 	}
 
 	let dedoMirada: number | null = null;
@@ -301,7 +306,7 @@
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			if (detenido()) return;
 			const giro = gesto.mover(e.clientX, e.clientY);
-			if (giro) girar(giro.dx, giro.dy, 0.0045);
+			if (giro) girar(giro.dx, giro.dy, GIRO_RATON);
 			else seguirCursor(e);
 			return;
 		}

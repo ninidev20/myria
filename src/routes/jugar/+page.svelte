@@ -20,6 +20,7 @@
 		type Palanca
 	} from '#lib/juego/controles.ts';
 	import { GestoDerecho } from '#lib/juego/gesto.ts';
+	import { GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
 		leerPreferencias,
@@ -73,6 +74,7 @@
 	let noCabe = $state('');
 	let tactil = $state(false);
 	const gesto = new GestoDerecho();
+	const mirada = new MiradaCapturada();
 
 	// Despierta el Umbral.
 	let dialogoMochila = $state<HTMLDialogElement>();
@@ -426,7 +428,7 @@
 		if (!lienzo || pausa || document.pointerLockElement) return;
 		// Chrome devuelve una promesa; si se niega (p. ej. justo tras soltarla), se pide otro clic.
 		const pedido = lienzo.requestPointerLock() as unknown as Promise<void> | undefined;
-		pedido?.catch?.(() => {});
+		pedido?.catch?.(() => avisar('Haz clic otra vez para mirar con el ratón.'));
 	}
 
 	// Teclado y ratón.
@@ -474,12 +476,15 @@
 
 	function alCambiarCaptura() {
 		const ahora = document.pointerLockElement === lienzo;
+		if (ahora && !capturado) mirada.capturado();
 		if (capturado && !ahora && !mochila) pausar();
 		capturado = ahora;
 	}
 
 	function alMoverRaton(e: MouseEvent) {
-		if (document.pointerLockElement === lienzo) girar(e.movementX, e.movementY, 0.0024);
+		if (document.pointerLockElement !== lienzo) return;
+		const m = mirada.mover(e.movementX, e.movementY);
+		if (m) girar(m.dx, m.dy, GIRO_RATON);
 	}
 
 	// Sobre el lienzo: el ratón captura la mirada y usa sus botones; el dedo arrastra para mirar.
@@ -521,7 +526,7 @@
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			if (pausa || mochila) return;
 			const giro = gesto.mover(e.clientX, e.clientY);
-			if (giro) girar(giro.dx, giro.dy, 0.0045);
+			if (giro) girar(giro.dx, giro.dy, GIRO_RATON);
 			else seguirCursor(e);
 			return;
 		}
