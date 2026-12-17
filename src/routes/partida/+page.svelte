@@ -8,6 +8,7 @@
 	import '#lib/partida/vista/panel.css';
 	import { CATEGORIAS, juegoDe, jugadoresDe, modosDe, revisionDe, type FichaJuego, type PropsJuego } from '#lib/partida/juegos.ts';
 	import type { MotivoCierre, Sesion } from '#lib/partida/sesion.ts';
+	import { EDITABLES, leerVariantes, type Variante } from '#lib/partida/variantes.ts';
 
 	type Pantalla = 'ficha' | 'invitacion' | 'preparando' | 'jugando' | 'error';
 
@@ -20,7 +21,10 @@
 	let Juego = $state<Component<PropsJuego>>();
 	let enlace = $state<string | null>(null);
 	let modo = $state<PropsJuego['modo']>('solo');
-	let invitacion: { codigo: string; revision: string; local: boolean } | null = null;
+	let invitacion = $state<{ codigo: string; revision: string; local: boolean; titulo: string } | null>(null);
+	/** La variante guardada en este dispositivo que se juega en vez del juego original (si hay). */
+	let variante = $state<Variante>();
+	const nombre = $derived((variante?.datos.titulo as string | undefined) || ficha?.nombre || '');
 
 	const ERRORES: Record<string, string> = {
 		caducado: 'Este link de invitación ya no está abierto: la partida terminó o quien invitó la cerró.',
@@ -55,8 +59,16 @@
 				mensaje = ERRORES.incompleto;
 				return;
 			}
-			invitacion = { codigo, revision, local: p.get('m') === 'local' };
+			const titulo = (p.get('t') ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+			invitacion = { codigo, revision, local: p.get('m') === 'local', titulo };
 			pantalla = 'invitacion';
+		} else if (p.get('v') !== null) {
+			variante = leerVariantes(localStorage).find((v) => v.id === p.get('v') && v.juego === ficha!.id);
+			if (!variante) {
+				pantalla = 'error';
+				mensaje = 'No encontramos esa variante en este dispositivo. Las variantes se guardan solo donde las creaste.';
+				return;
+			}
 		}
 		const alSalir = () => sesion?.salir();
 		addEventListener('pagehide', alSalir);
@@ -103,7 +115,7 @@
 		const m = await cargar();
 		if (!m) return;
 		const { Anfitrion } = await import('#lib/partida/sesion.ts');
-		const config = m.reglas.configurar({});
+		const config = m.reglas.configurar(variante?.datos ?? {});
 		const s = new Anfitrion(m.reglas, config, revisionDe(m.reglas, config), nombreJugador(), null);
 		s.iniciar();
 		modo = 'solo';
@@ -121,7 +133,7 @@
 			import('#lib/partida/conexion.ts'),
 			import('#lib/partida/red.ts')
 		]);
-		const config = m.reglas.configurar({});
+		const config = m.reglas.configurar(variante?.datos ?? {});
 		const revision = revisionDe(m.reglas, config);
 		const codigo = nuevoCodigo();
 		let puerta;
@@ -140,6 +152,7 @@
 		url.searchParams.set('c', codigo);
 		url.searchParams.set('r', revision);
 		if (modo === 'local') url.searchParams.set('m', 'local');
+		if (variante) url.searchParams.set('t', nombre);
 		enlace = url.href;
 		empezar(new Anfitrion(m.reglas, config, revision, nombreJugador(), puerta), m.Pantalla);
 	}
@@ -176,13 +189,13 @@
 		sesion?.salir();
 		sesion = undefined;
 		invitacion = null;
-		history.replaceState(history.state, '', `/partida?j=${ficha?.id ?? ''}`);
+		history.replaceState(history.state, '', `/partida?j=${ficha?.id ?? ''}${variante ? `&v=${variante.id}` : ''}`);
 		pantalla = ficha ? 'ficha' : 'error';
 	}
 </script>
 
 <svelte:head>
-	<title>{ficha ? `${ficha.nombre} · Myria` : 'Partida · Myria'}</title>
+	<title>{ficha ? `${nombre} · Myria` : 'Partida · Myria'}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -193,7 +206,10 @@
 		{#if pantalla === 'ficha' && ficha}
 			<section class="panel ficha" aria-labelledby="ficha-titulo">
 				<span class="categoria">{CATEGORIAS[ficha.categoria]}</span>
-				<h1 id="ficha-titulo">{ficha.nombre}</h1>
+				<h1 id="ficha-titulo">{nombre}</h1>
+				{#if variante}
+					<p class="variante">Variante de {ficha.nombre} · {EDITABLES[ficha.id]?.resumen(variante.datos)}</p>
+				{/if}
 				<p>{ficha.descripcion}</p>
 				<dl>
 					<div><dt>Jugadores</dt><dd>{jugadoresDe(ficha)}</dd></div>
@@ -210,12 +226,15 @@
 				{#if ficha.enlace !== 'listo'}
 					<p class="nota">Jugar por enlace todavía está en prueba: puede que no conecte en todas las redes.</p>
 				{/if}
-				<a class="volver" href="/explorar">Volver a Explorar</a>
+				{#if variante}<a class="volver" href="/mundos">Volver a Mis mundos</a>{:else}<a class="volver" href="/explorar">Volver a Explorar</a>{/if}
 			</section>
 		{:else if pantalla === 'invitacion' && ficha}
 			<section class="panel ficha" aria-labelledby="inv-titulo">
 				<span class="categoria">Partida por enlace</span>
-				<h1 id="inv-titulo">Te invitaron a jugar {ficha.nombre}</h1>
+				<h1 id="inv-titulo">Te invitaron a jugar {invitacion?.titulo || ficha.nombre}</h1>
+				{#if invitacion?.titulo && invitacion.titulo !== ficha.nombre}
+					<p class="variante">Variante de {ficha.nombre}</p>
+				{/if}
 				<p>{ficha.descripcion}</p>
 				<label class="apodo">
 					Tu nombre en la partida
@@ -254,6 +273,12 @@
 		background:
 			radial-gradient(circle at 70% 20%, #c9a6cf55, transparent 55%),
 			linear-gradient(180deg, #1b2440, #0b1422);
+	}
+
+	.variante {
+		margin-top: -0.4rem;
+		color: #f0c95a;
+		font-weight: 600;
 	}
 
 	.ficha {

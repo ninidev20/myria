@@ -16,6 +16,7 @@
 		renombrarMundo,
 		type MundoGuardado
 	} from '#lib/mundos/mundo.ts';
+	import Variantes from '#lib/partida/vista/Variantes.svelte';
 
 	let almacen: Almacen | undefined;
 	// $state.raw: los mundos se reemplazan enteros, así se guardan como objetos simples.
@@ -305,6 +306,7 @@
 			{/each}
 		</ul>
 	{/if}
+	<Variantes />
 </div>
 
 <dialog bind:this={dialogoCrear} closedby="any" aria-labelledby="crear-titulo">
