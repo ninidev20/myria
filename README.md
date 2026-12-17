@@ -56,6 +56,10 @@ El repo ya está conectado a Cloudflare con Workers Builds: cada push a `main` c
 
 Fusionar a `main` publica, una vez que el repo esté conectado.
 
+### También en ninidev20.dev/myria (ADR 0015)
+
+`bun run build` construye dos copias en `build/`: la raíz (myria.ninidev20.dev) y `build/myria/` con base `/myria`, que sirve el mismo Worker en ninidev20.dev/myria mediante una ruta de la zona ninidev20.dev. Los enlaces y archivos de `static/` pasan por `src/lib/rutas.ts`; `bun run prueba:rutas` (después del build) revisa que cada enlace de las dos copias exista. Los mundos no se comparten entre los dos dominios: se mudan exportando en el subdominio e importando en ninidev20.dev/myria, así que el subdominio sigue vivo.
+
 ### Señalización (partidas por enlace entre redes)
 
 `senal/` es un Worker aparte (ADR 0012): tiene código de servidor, así que no puede ir con los estáticos del sitio. Un Durable Object por link de invitación pasa las ofertas de WebRTC entre el anfitrión y cada invitado; no ve la partida ni guarda nada.

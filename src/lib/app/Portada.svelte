@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { archivo, srcset } from '#lib/rutas.ts';
 	// Banda superior con la ilustración de la portada de Myria (arte de Ricardo, ver README).
 	// Es decoración de la página, no una captura de un mundo.
 	let { children } = $props();
@@ -8,12 +9,12 @@
 	<picture class="imagen">
 		<source
 			type="image/avif"
-			srcset="/portada/myria-640.avif 640w, /portada/myria-1024.avif 1024w, /portada/myria-1672.avif 1672w"
+			srcset={srcset('/portada/myria', 'avif', [640, 1024, 1672])}
 			sizes="100vw"
 		/>
 		<img
-			src="/portada/myria-1024.webp"
-			srcset="/portada/myria-640.webp 640w, /portada/myria-1024.webp 1024w, /portada/myria-1672.webp 1672w"
+			src={archivo('/portada/myria-1024.webp')}
+			srcset={srcset('/portada/myria', 'webp', [640, 1024, 1672])}
 			sizes="100vw"
 			width="1672"
 			height="941"

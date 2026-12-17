@@ -3,8 +3,11 @@
 // la portada ni en Mis mundos: solo /jugar, y después de que el jugador ya se puede mover.
 import * as THREE from 'three';
 import type { Superficie } from './malla';
+import { archivo } from '../rutas';
 
+/** Carpeta del kit en static/; se pide con la base del sitio (raíz o /myria). */
 export const RUTA_KIT = '/arte/umbral';
+const urlKit = (nombre: string) => archivo(`${RUTA_KIT}/${nombre}`);
 
 /** Del `texturas/materiales.json` del kit: color base (sRGB), aspereza y escala del relieve. */
 export const MATERIALES_KIT: Record<Superficie, { color: string; aspereza: number; relieve: number }> = {
@@ -38,7 +41,7 @@ export const ALTO_PIEZA: Record<string, number> = {
 
 /** Bytes del GLB de piezas. Viene con gzip; si el servidor ya lo descomprimió, se usa tal cual. */
 export async function bajarPiezas(señal?: AbortSignal): Promise<ArrayBuffer> {
-	const r = await fetch(`${RUTA_KIT}/piezas.glb.gz`, { signal: señal });
+	const r = await fetch(urlKit('piezas.glb.gz'), { signal: señal });
 	if (!r.ok) throw new Error(`piezas: ${r.status}`);
 	const bytes = new Uint8Array(await r.arrayBuffer());
 	if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes.buffer;
@@ -50,7 +53,7 @@ const cargador = new THREE.TextureLoader();
 
 /** Textura del kit que se repite por metro (albedo en sRGB, normal lineal). */
 export async function texturaKit(archivo: string, color: boolean, anisotropia: number): Promise<THREE.Texture> {
-	const t = await cargador.loadAsync(`${RUTA_KIT}/${archivo}`);
+	const t = await cargador.loadAsync(urlKit(archivo));
 	t.wrapS = t.wrapT = THREE.RepeatWrapping;
 	t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
 	t.anisotropy = anisotropia;
@@ -60,7 +63,7 @@ export async function texturaKit(archivo: string, color: boolean, anisotropia: n
 
 /** Imagen sin repetir (plantas). */
 export async function imagenKit(archivo: string, mipmaps: boolean): Promise<THREE.Texture> {
-	const t = await cargador.loadAsync(`${RUTA_KIT}/${archivo}`);
+	const t = await cargador.loadAsync(urlKit(archivo));
 	t.colorSpace = THREE.SRGBColorSpace;
 	if (!mipmaps) {
 		// Sin mipmaps el panorama no muestra la línea de la unión al dar la vuelta completa.

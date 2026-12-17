@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pagina } from '#lib/rutas.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Escena, { type Tema } from '#lib/app/Escena.svelte';
@@ -77,7 +78,7 @@
 		const mundo = crearMundo('Isla Umbral', { ahora: Date.now(), id: nuevoId() });
 		try {
 			await almacen.guardar(mundo);
-			await goto(`/jugar?mundo=${encodeURIComponent(mundo.id)}`);
+			await goto(pagina('/jugar', { mundo: mundo.id }));
 		} catch {
 			mensaje = 'No se pudo guardar. Revisa si el navegador tiene espacio o permite guardar datos.';
 		}
@@ -253,7 +254,7 @@
 						<span class="editado">{cuandoSeEdito(mundo.editado, ahora)}</span>
 					</div>
 					<div class="acciones-fila">
-						<a class="boton primario chico" href="/jugar?mundo={encodeURIComponent(mundo.id)}" aria-label="Abrir {mundo.nombre}">Abrir</a>
+						<a class="boton primario chico" href={pagina('/jugar', { mundo: mundo.id })} aria-label="Abrir {mundo.nombre}">Abrir</a>
 						<button
 							id={botonId}
 							type="button"

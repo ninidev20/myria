@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { archivo, pagina, srcset } from '#lib/rutas.ts';
 	import Logo from '#lib/Logo.svelte';
 	import LogoAnimado from '#lib/LogoAnimado.svelte';
 	import { GENEROS, MUNDOS_DE_EJEMPLO } from '#lib/catalogo/ejemplos.ts';
@@ -112,7 +113,7 @@
 
 	<header class="barra">
 		<nav class="contenedor barra-interna" aria-label="Principal">
-			<a class="marca" href="/" aria-label="Myria, inicio">
+			<a class="marca" href={pagina('/')} aria-label="Myria, inicio">
 				<Logo size={32} />
 				<span>Myria</span>
 			</a>
@@ -121,7 +122,7 @@
 				<li><a href="#vision">Visión</a></li>
 				<li><a href="#ruta">Hoja de ruta</a></li>
 			</ul>
-			<a class="boton boton-barra" href="/explorar">Vista previa</a>
+			<a class="boton boton-barra" href={pagina('/explorar')}>Vista previa</a>
 		</nav>
 	</header>
 
@@ -130,12 +131,12 @@
 			<picture class="hero-fondo">
 				<source
 					type="image/avif"
-					srcset="/portada/myria-640.avif 640w, /portada/myria-1024.avif 1024w, /portada/myria-1672.avif 1672w"
+					srcset={srcset('/portada/myria', 'avif', [640, 1024, 1672])}
 					sizes="100vw"
 				/>
 				<img
-					src="/portada/myria-1024.webp"
-					srcset="/portada/myria-640.webp 640w, /portada/myria-1024.webp 1024w, /portada/myria-1672.webp 1672w"
+					src={archivo('/portada/myria-1024.webp')}
+					srcset={srcset('/portada/myria', 'webp', [640, 1024, 1672])}
 					sizes="100vw"
 					width="1672"
 					height="941"
@@ -152,12 +153,12 @@
 					abierto para crear y jugar en tu navegador.
 				</p>
 				<div class="acciones">
-					<a class="boton" href="/explorar">Abrir vista previa</a>
+					<a class="boton" href={pagina('/explorar')}>Abrir vista previa</a>
 					<a class="boton boton-sec" href={REPO} rel="noopener">Ver en GitHub</a>
 				</div>
 				<p class="estado">
 					En construcción · Ya puedes caminar y construir en la primera isla desde
-					<a href="/mundos">Mis mundos</a>; lo demás es vista previa.
+					<a href={pagina('/mundos')}>Mis mundos</a>; lo demás es vista previa.
 				</p>
 			</div>
 		</section>
@@ -171,13 +172,13 @@
 						Tres ideas de lo que se podría construir en Myria. Son ilustraciones, no capturas del juego.
 					</p>
 				</div>
-				<a class="ver" href="/explorar">Ver el catálogo de ejemplo <span aria-hidden="true">→</span></a>
+				<a class="ver" href={pagina('/explorar')}>Ver el catálogo de ejemplo <span aria-hidden="true">→</span></a>
 			</div>
 			<ul class="conceptos">
 				{#each conceptos as c (c.id)}
 					<li class="concepto">
 						<img
-							src={c.arte.src}
+							src={archivo(c.arte.src)}
 							width={c.arte.ancho}
 							height={c.arte.alto}
 							alt={c.alt}

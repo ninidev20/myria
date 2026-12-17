@@ -1,3 +1,7 @@
+<script lang="ts">
+	import { pagina } from '#lib/rutas.ts';
+</script>
+
 <svelte:head>
 	<title>Página no encontrada · Myria</title>
 	<meta name="robots" content="noindex" />
@@ -7,7 +11,7 @@
 	<p class="codigo">404</p>
 	<h1>Este mundo todavía no existe</h1>
 	<p>La página que buscas no está aquí.</p>
-	<a href="/">Volver al inicio de Myria</a>
+	<a href={pagina('/')}>Volver al inicio de Myria</a>
 </main>
 
 <style>

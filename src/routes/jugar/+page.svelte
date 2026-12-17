@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pagina } from '#lib/rutas.ts';
 	// Jugar un mundo de Mis mundos: la isla en primera persona, con los controles del paquete
 	// Isla Umbral (escritorio y táctil). Las reglas viven en el núcleo (Partida); esta página solo
 	// traduce teclas y toques a la partida, la dibuja y guarda los bloques en este dispositivo.
@@ -418,7 +419,7 @@
 
 	async function volver() {
 		await guardarAhora();
-		goto('/mundos');
+		goto(pagina('/mundos'));
 	}
 
 	function capturar() {
@@ -617,7 +618,7 @@
 	{#if estado === 'error'}
 		<div class="fallo">
 			<h1>{error}</h1>
-			<a class="boton-claro" href="/mundos">Volver a Mis mundos</a>
+			<a class="boton-claro" href={pagina('/mundos')}>Volver a Mis mundos</a>
 		</div>
 	{:else}
 		<header>
