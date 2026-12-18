@@ -55,7 +55,7 @@ export const EDITABLES: Record<string, Editable> = {
 				clave: 'minas',
 				etiqueta: 'Minas',
 				tipo: 'opciones',
-				opciones: [4, 6, 8, 10, 12, 16, 20, 25].map((n) => ({ valor: n, texto: `${n}` })),
+				opciones: [3, 4, 6, 8, 10, 12, 16, 20, 26].map((n) => ({ valor: n, texto: `${n}` })),
 				ayuda: 'En un tablero chico, las minas se ajustan para que el primer clic siga siendo seguro.'
 			}
 		],

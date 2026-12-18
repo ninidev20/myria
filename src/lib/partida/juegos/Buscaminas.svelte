@@ -16,9 +16,10 @@
 		TAPADA,
 		type ConfigBuscaminas,
 		type EstadoBuscaminas,
+		type EstadoTutorial,
 		type VistaMesa
 	} from '@myria/nucleo';
-	import type { Escena, Pieza, Rotulo } from '#lib/juego/escena.ts';
+	import type { Escena, Marca, Pieza, Rotulo } from '#lib/juego/escena.ts';
 	import { COLORES_AVATAR } from '#lib/juego/avatar.ts';
 	import Explorador from '../vista/Explorador.svelte';
 	import Espera from '../vista/Espera.svelte';
@@ -38,12 +39,15 @@
 	let aviso = $state('');
 	let apuntada = $state<number | null>(null);
 	let escena: Escena | undefined;
+	let tactil = $state(false);
 
 	const estado = $derived(mesa?.fase === 'ronda' ? (mesa.estado as EstadoBuscaminas | null) : null);
 	const config = $derived({ ...BUSCAMINAS_POR_DEFECTO, ...((mesa?.config ?? {}) as Partial<ConfigBuscaminas>) });
 	const juego = $derived(!!estado && mesa!.enRonda.includes(s.yo));
 	const espera = $derived(!mesa || mesa.fase === 'espera');
 	const apodos = $derived(new Map(mesa?.jugadores.map((j) => [j.id, j]) ?? []));
+	/** Solo en «Aprende a jugar»: el paso en que va y su casilla resaltada. */
+	const tutorial = $derived((estado as (EstadoBuscaminas & { tutorial?: EstadoTutorial }) | null)?.tutorial ?? null);
 	const segundos = $derived(estado ? Math.max(0, Math.floor(((estado.fase === 'fin' ? estado.final : ahora) - estado.inicio) / 1000)) : 0);
 
 	// El tamaño del tablero es el de la variante y no cambia mientras dure esta pantalla.
@@ -99,13 +103,22 @@
 
 	function marcarApuntada() {
 		if (!escena) return;
-		if (apuntada === null) return escena.marcas([]);
-		const { x, z } = esquinaDeCasilla(lado, apuntada);
-		// El marco flota un poco: se ve encima del césped de las casillas tapadas.
-		escena.marcas([{ x0: x, z0: z, ancho: TAM, fondo: TAM, y: 1.14, color: 0, tono: '#F8F0DC', grueso: true }]);
+		const marcas: Marca[] = [];
+		// En el tutorial, la casilla del paso lleva un marco dorado que no se mueve.
+		if (tutorial && tutorial.paso !== 'fin') {
+			const o = esquinaDeCasilla(lado, tutorial.objetivo);
+			marcas.push({ x0: o.x - 0.15, z0: o.z - 0.15, ancho: TAM + 0.3, fondo: TAM + 0.3, y: 1.12, color: 0, tono: '#F4B81C', grueso: true });
+		}
+		if (apuntada !== null) {
+			const { x, z } = esquinaDeCasilla(lado, apuntada);
+			// El marco flota un poco: se ve encima del césped de las casillas tapadas.
+			marcas.push({ x0: x, z0: z, ancho: TAM, fondo: TAM, y: 1.14, color: 0, tono: '#F8F0DC', grueso: true });
+		}
+		escena.marcas(marcas);
 	}
 
 	onMount(() => {
+		tactil = matchMedia('(pointer: coarse)').matches;
 		const quitar = s.alCambiar(() => {
 			mesa = s.mesa();
 			sincronizar();
@@ -159,7 +172,8 @@
 
 	function bandera() {
 		const i = puedeJugar();
-		if (i !== null) s.accion({ t: 'bandera', i });
+		if (i === null) return;
+		s.accion({ t: 'bandera', i });
 	}
 
 	function alTecla(e: KeyboardEvent) {
@@ -190,7 +204,7 @@
 <Explorador
 	{partida}
 	{titulo}
-	etiqueta={modo === 'solo' ? 'ESTRATEGIA · SOLO' : 'ESTRATEGIA · PARTIDA POR ENLACE'}
+	etiqueta={tutorial ? 'ESTRATEGIA · APRENDE A JUGAR' : modo === 'solo' ? 'ESTRATEGIA · SOLO' : 'ESTRATEGIA · PARTIDA POR ENLACE'}
 	acciones={{ primario: 'Revelar', secundario: 'Bandera' }}
 	primario={revelar}
 	secundario={bandera}
@@ -233,10 +247,63 @@
 				<p class="cinta abajo">La ronda ya empezó: entras en la siguiente. Mientras, puedes mirar.</p>
 			{/if}
 
+			{#if !tutorial}
 			<div class="cinta marcador" role="status" aria-label="Minas sin marcar: {minasSinMarcar(estado)}. Tiempo: {tiempo(segundos)}">
 				<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 1 11 4-11 4" /></svg>{minasSinMarcar(estado)}</span>
 				<strong>{tiempo(segundos)}</strong>
 			</div>
+			{/if}
+
+			{#if tutorial}
+				{@const numero = ['revelar', 'leer', 'marcar', 'segura'].indexOf(tutorial.paso) + 1}
+				<section class="panel lateral tutorial" aria-labelledby="tutorial-titulo" aria-live="polite">
+					{#if numero}<p class="paso">Paso {numero} de 4</p>{/if}
+					{#if tutorial.paso === 'revelar'}
+						{#if apuntada === tutorial.objetivo}
+							<h2 id="tutorial-titulo">¡Ahí! Ahora revélala</h2>
+							<p>{tactil ? 'Toca el botón Revelar.' : 'Haz clic izquierdo.'} Al abrirla verás números en el piso.</p>
+						{:else}
+							<h2 id="tutorial-titulo">Apunta a la casilla dorada</h2>
+							<p>
+								Camina hasta el tablero y apunta a la casilla con el marco dorado.
+								{tactil ? 'Mueve la vista arrastrando el dedo; camina con la palanca.' : 'Mira con el mouse y camina con WASD.'}
+								Caminar encima no abre nada.
+							</p>
+						{/if}
+					{:else if tutorial.paso === 'leer'}
+						<h2 id="tutorial-titulo">Lee el número</h2>
+						<p>
+							El número del marco dice cuántas minas tocan su casilla. Mira las 8 de alrededor, también las diagonales. ¿Cuántas
+							siguen tapadas (verdes)?
+						</p>
+						<div class="cuentas" role="group" aria-label="Casillas tapadas alrededor">
+							{#each [0, 1, 2, 3] as n (n)}
+								<button type="button" onclick={() => s.accion({ t: 'contar', n })}>{n}</button>
+							{/each}
+						</div>
+					{:else if tutorial.paso === 'marcar'}
+						<h2 id="tutorial-titulo">Marca la mina</h2>
+						<p>
+							El 1 solo toca una casilla tapada, así que esa es la mina. Apúntala y ponle bandera:
+							{tactil ? 'toca el botón Bandera.' : 'clic derecho o la tecla F.'}
+						</p>
+					{:else if tutorial.paso === 'segura'}
+						<h2 id="tutorial-titulo">Abre la casilla segura</h2>
+						<p>
+							Este 1 ya tiene su mina con bandera. Su otra casilla tapada no puede tener mina: búscala y revélala
+							{tactil ? 'con el botón Revelar.' : 'con clic izquierdo.'}
+						</p>
+					{:else}
+						<h2 id="tutorial-titulo">¡Ya sabes jugar!</h2>
+						<p>Revelas, cuentas las vecinas, marcas lo que es mina y abres lo seguro. En el juego de verdad hay reloj y las minas sí estallan.</p>
+						<div class="fila">
+							<button type="button" class="principal" onclick={salir}>Ir a jugar</button>
+							<button type="button" onclick={() => s.accion({ t: 'repetir' })}>Repetir el tutorial</button>
+						</div>
+					{/if}
+					{#if tutorial.error}<p class="error" role="alert">{tutorial.error}</p>{/if}
+				</section>
+			{/if}
 
 			{#if lectura && estado.fase === 'juego'}
 				<p class="lectura" aria-live="polite">{lectura}</p>
@@ -387,6 +454,41 @@
 		font-weight: 600;
 		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	.tutorial h2 {
+		margin: 0 0 6px;
+	}
+
+	.tutorial p {
+		margin: 0 0 8px;
+		line-height: 1.4;
+	}
+
+	.paso {
+		color: #f4b81c;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.cuentas {
+		display: flex;
+		gap: 8px;
+	}
+
+	.cuentas button {
+		flex: 1;
+		min-height: 48px;
+		font: 700 20px ui-monospace, monospace;
+	}
+
+	.error {
+		padding: 8px 10px;
+		border-radius: 8px;
+		background: #5c1d17;
+		border: 1px solid #e2452f;
 	}
 
 	.lateral {

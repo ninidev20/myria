@@ -24,6 +24,10 @@
 	let invitacion = $state<{ codigo: string; revision: string; local: boolean; titulo: string } | null>(null);
 	/** La variante guardada en este dispositivo que se juega en vez del juego original (si hay). */
 	let variante = $state<Variante>();
+	/** El nivel que elige quien crea la sala (si el juego tiene niveles y no es una variante). */
+	let nivel = $state('');
+	/** Se está jugando «Aprende a jugar»: al salir se vuelve a la ficha. */
+	let enTutorial = $state(false);
 	const nombre = $derived((variante?.datos.titulo as string | undefined) || invitacion?.titulo || ficha?.nombre || '');
 
 	const ERRORES: Record<string, string> = {
@@ -46,6 +50,10 @@
 		const p = new URLSearchParams(location.search);
 		ficha = juegoDe(p.get('j'));
 		apodo = localStorage.getItem('myria.apodo') ?? '';
+		if (ficha?.niveles) {
+			const guardado = localStorage.getItem(`myria.nivel.${ficha.id}`);
+			nivel = ficha.niveles.lista.some((n) => n.id === guardado) ? guardado! : ficha.niveles.porDefecto;
+		}
 		if (!ficha) {
 			pantalla = 'error';
 			mensaje = 'No encontramos ese juego.';
@@ -84,6 +92,20 @@
 		return limpio || 'Jugador';
 	}
 
+	/** Los datos de la sala: la variante si hay; si no, el nivel elegido. */
+	function datosDeSala(): Record<string, unknown> {
+		if (variante) return variante.datos;
+		const elegido = ficha?.niveles?.lista.find((n) => n.id === nivel);
+		if (elegido) {
+			try {
+				localStorage.setItem(`myria.nivel.${ficha!.id}`, elegido.id);
+			} catch {
+				// Sin almacenamiento solo se olvida la elección.
+			}
+		}
+		return elegido?.datos ?? {};
+	}
+
 	async function cargar(): Promise<ModuloJuego | null> {
 		try {
 			return await ficha!.cargar();
@@ -109,14 +131,15 @@
 		pantalla = 'jugando';
 	}
 
-	async function jugarSolo() {
+	async function jugarSolo(tutorial = false) {
 		pantalla = 'preparando';
-		preparando = 'Preparando la partida…';
+		preparando = tutorial ? 'Preparando el tutorial…' : 'Preparando la partida…';
 		const m = await cargar();
 		if (!m) return;
 		const { Anfitrion } = await import('#lib/partida/sesion.ts');
-		const reglas = m.reglasSolo ?? m.reglas;
-		const config = reglas.configurar(variante?.datos ?? {});
+		const reglas = (tutorial && m.reglasTutorial) || m.reglasSolo || m.reglas;
+		const config = reglas.configurar(tutorial ? {} : datosDeSala());
+		enTutorial = tutorial;
 		const s = new Anfitrion(reglas, config, revisionDe(reglas, config), nombreJugador(), null);
 		s.iniciar();
 		modo = 'solo';
@@ -134,7 +157,8 @@
 			import('#lib/partida/conexion.ts'),
 			import('#lib/partida/red.ts')
 		]);
-		const config = m.reglas.configurar(variante?.datos ?? {});
+		const config = m.reglas.configurar(datosDeSala());
+		enTutorial = false;
 		const revision = revisionDe(m.reglas, config);
 		const codigo = nuevoCodigo();
 		let puerta;
@@ -205,7 +229,7 @@
 </svelte:head>
 
 {#if pantalla === 'jugando' && sesion && Juego}
-	<Juego {sesion} {enlace} {modo} {salir} />
+	<Juego {sesion} {enlace} {modo} salir={enTutorial ? aLaFicha : salir} />
 {:else}
 	<main class="fondo">
 		{#if pantalla === 'ficha' && ficha}
@@ -224,10 +248,24 @@
 					Tu nombre en la partida
 					<input bind:value={apodo} maxlength="24" placeholder="Jugador" autocomplete="nickname" />
 				</label>
+				{#if ficha.niveles && !variante}
+					<fieldset class="niveles">
+						<legend>Nivel</legend>
+						{#each ficha.niveles.lista as n (n.id)}
+							<label class="nivel">
+								<input type="radio" name="nivel" value={n.id} bind:group={nivel} />
+								<span><strong>{n.nombre}</strong><small>{n.detalle}</small></span>
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
 				<div class="fila">
-					<button type="button" class="principal" onclick={jugarSolo}>Jugar solo</button>
+					<button type="button" class="principal" onclick={() => jugarSolo()}>Jugar solo</button>
 					<button type="button" onclick={invitar}>Invitar por enlace</button>
 				</div>
+				{#if ficha.tutorial}
+					<button type="button" class="tutorial" onclick={() => jugarSolo(true)}>¿Primera vez? Aprende a jugar</button>
+				{/if}
 				{#if ficha.enlace !== 'listo'}
 					<p class="nota">Jugar por enlace todavía está en prueba: puede que no conecte en todas las redes.</p>
 				{/if}
@@ -278,6 +316,54 @@
 		background:
 			radial-gradient(circle at 70% 20%, #c9a6cf55, transparent 55%),
 			linear-gradient(180deg, #1b2440, #0b1422);
+	}
+
+	.niveles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.niveles legend {
+		margin-bottom: 6px;
+		font-weight: 600;
+	}
+
+	.nivel {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		min-height: 48px;
+		padding: 8px 10px;
+		border: 1px solid #d6e4f059;
+		border-radius: 10px;
+		cursor: pointer;
+	}
+
+	.nivel:has(input:checked) {
+		border-color: #f4b81c;
+		background: #f4b81c1f;
+	}
+
+	.nivel span {
+		display: grid;
+	}
+
+	.nivel small {
+		color: #9fb0c4;
+	}
+
+	.tutorial {
+		justify-self: start;
+		background: none;
+		border: 0;
+		padding: 6px 0;
+		color: #f4b81c;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 
 	.variante {
