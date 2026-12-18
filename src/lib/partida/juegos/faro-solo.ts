@@ -72,6 +72,8 @@ export function cocheRivalVisual(r: RivalFaro, e: EstadoFaroSolo, ahora: number)
 
 export const faroSolo: Reglas<ConfigFaro, EstadoFaroSolo, AccionFaro, EstadoFaroSolo> = {
 	...faro,
+	salio: undefined,
+	posesVisibles: undefined,
 	crear(config, jugadores, semilla, ahora) {
 		const e = faro.crear(config, [...jugadores.slice(0, 1), ...PILOTOS_FARO.map(({ id, apodo, color }) => ({ id, apodo, color }))], semilla, ahora);
 		const rp = azar(semilla);

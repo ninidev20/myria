@@ -86,6 +86,8 @@ export class Anfitrion implements Sesion {
 	private invitados = new Map<string, Invitacion>();
 	private posesVivas = new Map<string, Pose>();
 	private posesCambiaron = false;
+	/** Si las poses ajenas se mandaban la última vez (en Construye se ocultan mientras se construye). */
+	private posesAVista = true;
 	private enviado = -1;
 	private n = 0;
 	private oyentes = new Oyentes();
@@ -160,9 +162,15 @@ export class Anfitrion implements Sesion {
 	private tick() {
 		this.mesaViva.avanzar(Date.now());
 		this.difundir();
+		const aVista = this.mesaViva.posesVisibles();
+		if (aVista !== this.posesAVista) {
+			this.posesAVista = aVista;
+			this.posesCambiaron = true;
+		}
 		if (this.posesCambiaron) {
 			this.posesCambiaron = false;
-			const p = Object.fromEntries(this.posesVivas);
+			// Ocultas: no salen del anfitrión (no basta con no dibujarlas).
+			const p = aVista ? Object.fromEntries(this.posesVivas) : {};
 			for (const inv of this.invitados.values())
 				if (inv.dentro) inv.conexion.enviar(JSON.stringify({ t: 'poses', p } satisfies DeAnfitrion));
 			this.oyentes.avisar();
@@ -228,6 +236,7 @@ export class Anfitrion implements Sesion {
 	}
 	/** Para dibujar a los demás: las poses menos la propia. */
 	posesAjenas(): Map<string, Pose> {
+		if (!this.mesaViva.posesVisibles()) return new Map();
 		const m = new Map(this.posesVivas);
 		m.delete(this.yo);
 		return m;

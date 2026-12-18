@@ -2,7 +2,7 @@
 // Construye en 3 minutos de punta a punta, con dos personas por una conexión en memoria: la misma
 // ruta que usan las pantallas (sesión del anfitrión y del invitado), sin red ni navegador.
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { construye, CUENTA, parcela, type EstadoConstruye } from '@myria/nucleo';
+import { construye, CUENTA, parcela, TURNO, type EstadoConstruye } from '@myria/nucleo';
 import { puertaEnMemoria } from './conexion';
 import { revisionDe } from './juegos';
 import { Anfitrion, ErrorDeRechazo, Invitado, type Tiempos } from './sesion';
@@ -43,16 +43,42 @@ describe('Construye por enlace', () => {
 		inv.accion({ t: 'poner', x: pb.x0 + 1, y: 1, z: pb.z0, m: 4 });
 		inv.accion({ t: 'poner', x: pa.x0 + 1, y: 1, z: pa.z0, m: 4 }); // parcela ajena: se rechaza
 		await esperar();
-		expect(estadoDe(anf).bloques).toEqual({ [`${pa.x0},1,${pa.z0}`]: 3, [`${pb.x0 + 1},1,${pb.z0}`]: 4 });
-		expect(estadoDe(inv).bloques).toEqual(estadoDe(anf).bloques);
+		// La sorpresa: a cada quien le llega solo su obra, y nadie ve al otro caminar.
+		expect(estadoDe(anf).bloques).toEqual({ [`${pa.x0},1,${pa.z0}`]: 3 });
+		expect(estadoDe(inv).bloques).toEqual({ [`${pb.x0 + 1},1,${pb.z0}`]: 4 });
+		anf.pose([1, 1, 1, 0, 0]);
+		inv.pose([2, 1, 2, 0, 0]);
+		await esperar();
+		expect(inv.poses().size).toBe(0);
+		expect(anf.poses().size).toBe(0);
 
-		// Se acaba el reloj: ya no se edita y empieza la visita.
+		// Listo se puede marcar y desmarcar.
+		inv.accion({ t: 'listo', si: true });
+		await esperar();
+		expect(estadoDe(anf).listos).toEqual({ [inv.yo]: true });
+		inv.accion({ t: 'listo', si: false });
+		await esperar();
+		expect(estadoDe(anf).listos).toEqual({});
+
+		// Se acaba el reloj: ya no se edita y empieza la visita por turnos.
 		setSystemTime(new Date(t0 + (CUENTA + 60) * 1000 + 200));
 		await esperar();
 		inv.accion({ t: 'quitar', x: pb.x0 + 1, y: 1, z: pb.z0 });
 		await esperar();
 		expect(estadoDe(inv).fase).toBe('visita');
 		expect(Object.keys(estadoDe(inv).bloques)).toHaveLength(2);
+		inv.pose([2, 1, 2, 0, 0]);
+		await esperar();
+		expect(anf.poses().size).toBe(1);
+		expect(inv.poses().size).toBe(1);
+
+		// Una obra por turno; después, la votación.
+		setSystemTime(new Date(t0 + (CUENTA + 60 + TURNO) * 1000 + 400));
+		await esperar();
+		expect(estadoDe(inv).turno).toBe(1);
+		setSystemTime(new Date(t0 + (CUENTA + 60 + 2 * TURNO) * 1000 + 600));
+		await esperar();
+		expect(estadoDe(inv).fase).toBe('voto');
 
 		inv.accion({ t: 'votar', por: anf.yo });
 		anf.accion({ t: 'votar', por: inv.yo });
