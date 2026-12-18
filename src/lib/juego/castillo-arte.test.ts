@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BARRIDO } from '@myria/nucleo';
-import { ARTE_CASTILLO, ataqueDuende, clipHeroe, ORDEN_DE_CARGA, RUTA_CASTILLO } from './castillo-arte';
+import { BARRIDO, CAMPANA, FILO, QUIEBRASALA } from '@myria/nucleo';
+import { ARTE_CASTILLO, ataqueDuende, clipHeroe, ORDEN_DE_CARGA, poseGuardian, RUTA_CASTILLO, SLAM, tiempoCampana } from './castillo-arte';
 import { alturaSuelas, huesosGuardian, poseBarrido, reposar, tiempoBarrido } from './guardian-barrido';
 
 const carpeta = `static${RUTA_CASTILLO}`;
@@ -32,8 +32,10 @@ describe('arte del castillo', () => {
 
 	test('cada modelo trae los clips que la pantalla pide', async () => {
 		const clips = async (n: string) => (await leer(n)).gltf.animations.map((a) => a.name);
-		expect(await clips(ARTE_CASTILLO.heroe)).toEqual(expect.arrayContaining(['Idle', 'Run', 'Slash', 'Dodge', 'Parry', 'Hit']));
-		expect(await clips(ARTE_CASTILLO.guardian)).toEqual(expect.arrayContaining(['Idle', 'Stagger']));
+		expect(await clips(ARTE_CASTILLO.heroe)).toEqual(expect.arrayContaining(['Idle', 'Run', 'Sprint', 'Slash', 'Dodge', 'Parry', 'Guard', 'Hit']));
+		expect(await clips(ARTE_CASTILLO.guardian)).toEqual(expect.arrayContaining(['Idle', 'Slam', 'Stagger']));
+		const slam = (await leer(ARTE_CASTILLO.guardian)).gltf.animations.find((a) => a.name === 'Slam')!;
+		expect(slam.duration).toBeCloseTo(SLAM.dura, 1);
 		for (const n of Object.values(ARTE_CASTILLO.duendes))
 			expect(await clips(n)).toEqual(expect.arrayContaining(['Idle', 'Run', 'Attack', 'Hit']));
 	});
@@ -64,6 +66,39 @@ describe('clips según lo que pasa en la partida', () => {
 		expect(ataqueDuende('golpe', 0.25, 0.7)).toBe(1);
 		expect(ataqueDuende('corre', 1, 0.7)).toBeNull();
 	});
+
+	test('correr con Shift usa Sprint y los especiales tienen su clip', () => {
+		expect(clipHeroe({ accion: 'libre', en: 0, corriendo: true }, true).clip).toBe('Sprint');
+		expect(clipHeroe({ accion: 'libre', en: 0, corriendo: true }, false).clip).toBe('Idle');
+		expect(clipHeroe({ accion: 'remolino', en: 0.2 }, false).clip).toBe('Slash');
+		expect(clipHeroe({ accion: 'filo', en: 0.1 }, false).clip).toBe('Dodge');
+		expect(clipHeroe({ accion: 'filo', en: FILO.cruces[0] }, false)).toEqual({ clip: 'Slash', fraccion: 0.6 });
+		expect(clipHeroe({ accion: 'remate', en: 0 }, false, { ultimo: null, desde: 0 }).clip).toBe('Guard');
+		expect(clipHeroe({ accion: 'remate', en: 0 }, false, { ultimo: 'tajo', desde: 0.1 }).clip).toBe('Slash');
+		expect(clipHeroe({ accion: 'remate', en: 0 }, false, { ultimo: 'esquiva', desde: 0.1 }).clip).toBe('Dodge');
+	});
+
+	test('el guardián cambia de cuerpo según el ataque y al quebrarse', () => {
+		const g = (estado: string, en: number, ataque: string) => poseGuardian({ estado, en, ataque } as never);
+		// Quiebrasala: el puño cae justo cuando termina el aviso.
+		expect(g('prepara', QUIEBRASALA.prepara, 'quiebrasala')).toMatchObject({ clip: 'Slam', barrido: null });
+		expect((g('prepara', QUIEBRASALA.prepara, 'quiebrasala') as { tiempo: number }).tiempo).toBeCloseTo(SLAM.impacto);
+		expect((g('repone', 99, 'quiebrasala') as { tiempo: number }).tiempo).toBeLessThan(SLAM.dura);
+		expect(g('quebrado', 0.5, 'barrido').clip).toBe('Stagger');
+		expect(g('cae', 3, 'barrido').clip).toBe('Stagger');
+		expect(g('prepara', 0.4, 'barrido').barrido).toBeCloseTo(0.65);
+		expect(g('quieto', 0, 'barrido')).toMatchObject({ clip: 'Idle', barrido: 0 });
+	});
+
+	test('la Campana amaga a mitad de la carga y suelta de una en el golpe', () => {
+		const [a, b] = CAMPANA.amago;
+		const antes = tiempoCampana('prepara', a);
+		const amago = tiempoCampana('prepara', (a + b) / 2);
+		expect(amago).toBeLessThan(antes - 0.2);
+		expect(tiempoCampana('prepara', CAMPANA.prepara)).toBeCloseTo(antes);
+		expect(tiempoCampana('golpe', CAMPANA.golpe)).toBeGreaterThan(1.5);
+		expect(tiempoCampana('repone', 99)).toBe(2.6);
+	});
 });
 
 describe('barrido del guardián con apoyo real', () => {
@@ -91,7 +126,7 @@ describe('barrido del guardián con apoyo real', () => {
 		}
 	});
 
-	test('quieto, aturdido y en el barrido la cadera no salta (misma postura anclada)', async () => {
+	test('quieto, en guardia y en el barrido la cadera no salta (misma postura anclada)', async () => {
 		const { gltf } = await leer(ARTE_CASTILLO.guardian);
 		const h = huesosGuardian(gltf.scene)!;
 		const cadera = gltf.scene.getObjectByName('Cadera')!;
