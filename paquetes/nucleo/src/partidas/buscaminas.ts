@@ -18,6 +18,13 @@ export type ConfigBuscaminas = {
 export const BUSCAMINAS_POR_DEFECTO: ConfigBuscaminas = { titulo: 'Buscaminas cooperativo', lado: 8, minas: 8 };
 export const LADO_TABLERO = { min: 5, max: 12 } as const;
 
+/** Niveles aprobados (paquete de Arais, 18 dic): el anfitrión elige uno al crear la sala. */
+export const NIVELES_BUSCAMINAS = [
+	{ id: 'facil', nombre: 'Fácil', lado: 5, minas: 3 },
+	{ id: 'normal', nombre: 'Normal', lado: 8, minas: 8 },
+	{ id: 'dificil', nombre: 'Difícil', lado: 12, minas: 26 }
+] as const;
+
 /** Lo más que cabe sin quitarle espacio al primer clic (él y sus vecinas quedan libres). */
 export const maxMinas = (lado: number) => lado * lado - 9;
 

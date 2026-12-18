@@ -1,6 +1,6 @@
 // Los juegos del catálogo que de verdad se pueden jugar. Cada uno llega aparte (su código, su
 // arena y su pantalla) solo cuando se abre: la portada y Explorar no los descargan.
-import { huellaDeTexto, type CualquierReglas } from '@myria/nucleo';
+import { huellaDeTexto, NIVELES_BUSCAMINAS, type CualquierReglas } from '@myria/nucleo';
 import type { Component } from 'svelte';
 import type { Sesion } from './sesion';
 
@@ -24,7 +24,16 @@ export type PropsJuego = {
 	salir: () => void;
 };
 
-export type ModuloJuego = { reglas: CualquierReglas; reglasSolo?: CualquierReglas; Pantalla: Component<PropsJuego> };
+export type ModuloJuego = {
+	reglas: CualquierReglas;
+	reglasSolo?: CualquierReglas;
+	/** «Aprende a jugar»: un tablero guiado, solo en este dispositivo. */
+	reglasTutorial?: CualquierReglas;
+	Pantalla: Component<PropsJuego>;
+};
+
+/** Un nivel que elige quien crea la sala (se juega con estos datos si no hay variante). */
+export type Nivel = { id: string; nombre: string; detalle: string; datos: Record<string, unknown> };
 
 export type FichaJuego = {
 	id: string;
@@ -35,6 +44,9 @@ export type FichaJuego = {
 	solo: EstadoCamino;
 	enlace: EstadoCamino;
 	cargar: () => Promise<ModuloJuego>;
+	niveles?: { lista: Nivel[]; porDefecto: string };
+	/** Tiene «Aprende a jugar». */
+	tutorial?: boolean;
 };
 
 export const JUEGOS: FichaJuego[] = [
@@ -56,7 +68,17 @@ export const JUEGOS: FichaJuego[] = [
 		jugadores: { min: 1, max: 4 },
 		solo: 'listo',
 		enlace: 'en-prueba',
-		cargar: () => import('./juegos/buscaminas').then((m) => m.modulo)
+		cargar: () => import('./juegos/buscaminas').then((m) => m.modulo),
+		niveles: {
+			lista: NIVELES_BUSCAMINAS.map((n) => ({
+				id: n.id,
+				nombre: n.nombre,
+				detalle: `${n.lado} × ${n.lado} · ${n.minas} minas`,
+				datos: { lado: n.lado, minas: n.minas }
+			})),
+			porDefecto: 'normal'
+		},
+		tutorial: true
 	},
 	{
 		id: 'vuelta-al-faro',
