@@ -25,7 +25,8 @@ import { COLORES_AVATAR, crearAvatar, type Avatar } from './avatar';
 import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion, type Rumbo } from './camara';
 import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
-import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
+import { ARCO_V2, arbolPara } from './modelos-v2';
+import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
 import { abrirArteFaro } from './arte-faro';
 import { crearRotulos, type Pieza, type Rotulo } from './rotulos';
@@ -432,6 +433,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 	let piezasListas: Promise<void> | undefined;
 	let plantasListas: Promise<void> | undefined;
+	let modelosListos: Promise<void> | undefined;
+	let piezasMontadas: THREE.Group | undefined;
 
 	/** Pide lo que el perfil actual necesita y que todavía no llegó. Se puede llamar varias veces. */
 	async function asegurar(): Promise<void> {
@@ -470,6 +473,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			await etapa('plantas', () => {
 				plantasListas ??= montarPlantas();
 				return plantasListas;
+			});
+		// El árbol y el arco nuevos llegan al final: solo cambian lo que se ve, no dónde chocas.
+		if (kit && piezasMontadas)
+			await etapa('árbol y arco', () => {
+				modelosListos ??= montarModelosV2(arbolPara(p.cesped));
+				return modelosListos;
 			});
 		await etapa('relieve', () =>
 			Promise.all(
@@ -515,9 +524,46 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		piezas.name = 'piezas';
 		for (const c of kit.colocaciones) for (const o of instancias(c, moldes)) piezas.add(o);
 		decorado.add(piezas);
+		piezasMontadas = piezas;
 		if (sustitutos) {
 			decorado.remove(sustitutos);
 			sustitutos = undefined;
+		}
+	}
+
+	/**
+	 * Cambia la malla del árbol y del arco por los modelos v2 (paquete 02 de Arais). Misma posición,
+	 * giro y escala que la pieza vieja; la colisión vive en el núcleo y no se toca. Se baja un solo
+	 * árbol: el liviano en celular, el completo con calidad alta.
+	 */
+	async function montarModelosV2(arbol: string) {
+		const piezas = piezasMontadas;
+		if (!piezas) return;
+		const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+		const cargador = new GLTFLoader();
+		const [gArbol, gArco] = await Promise.all(
+			[arbol, ARCO_V2].map(async (nombre) => cargador.parseAsync(await bajarModeloV2(nombre), ''))
+		);
+		if (cerrada) return;
+		const nuevos: Record<string, THREE.Object3D> = { arbol: gArbol.scene, arco: gArco.scene };
+		for (const molde of Object.values(nuevos))
+			molde.traverse((o) => {
+				if (!(o instanceof THREE.Mesh)) return;
+				guardar(o.geometry);
+				for (const m of [o.material].flat()) guardar(m);
+				o.castShadow = true;
+				o.receiveShadow = true;
+			});
+		for (const viejo of [...piezas.children]) {
+			const molde = nuevos[viejo.userData.pieza as string];
+			if (!molde) continue;
+			const o = molde.clone();
+			o.userData.pieza = viejo.userData.pieza;
+			o.position.copy(viejo.position);
+			o.quaternion.copy(viejo.quaternion);
+			o.scale.copy(viejo.scale);
+			piezas.remove(viejo);
+			piezas.add(o);
 		}
 	}
 
@@ -779,6 +825,7 @@ function instancias(c: Colocacion, moldes: Map<string, THREE.Object3D>): THREE.O
 	const giro = THREE.MathUtils.degToRad(c.giro);
 	const copia = (y: number, escalaY = 1, ajuste = 1) => {
 		const o = molde.clone();
+		o.userData.pieza = c.pieza;
 		o.position.set(c.x, y, c.z);
 		o.rotation.y = giro;
 		o.scale.set(ajuste, escalaY, ajuste);

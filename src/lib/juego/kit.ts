@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Superficie } from './malla';
 import { archivo } from '../rutas';
+import { RUTA_MODELOS_V2 } from './modelos-v2';
 
 /** Carpeta del kit en static/; se pide con la base del sitio (raíz o /myria). */
 export const RUTA_KIT = '/arte/umbral';
@@ -72,4 +73,11 @@ export async function imagenKit(archivo: string, mipmaps: boolean): Promise<THRE
 	}
 	t.needsUpdate = true;
 	return t;
+}
+
+/** Bytes de un modelo v2 del árbol o del arco (nombres en `modelos-v2.ts`). */
+export async function bajarModeloV2(nombre: string, señal?: AbortSignal): Promise<ArrayBuffer> {
+	const r = await fetch(archivo(`${RUTA_MODELOS_V2}/${nombre}`), { signal: señal });
+	if (!r.ok) throw new Error(`${nombre}: ${r.status}`);
+	return r.arrayBuffer();
 }
