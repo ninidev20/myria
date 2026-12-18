@@ -1,7 +1,9 @@
-// Armario local: atuendos para el avatar propio, guardados solo en este equipo (localStorage),
-// aparte de los mundos y de las partidas. Un atuendo es una base y una opción por prenda; las
-// piezas viven en static/arte/armario como GLB sueltos, así se bajan solo las que se ponen.
-// No cambia el tamaño del jugador ni viaja por la red: los demás siguen viendo el avatar de bloques.
+// Armario local, guardado solo en este equipo (localStorage), aparte de los mundos y las partidas.
+// Por defecto el jugador lleva el avatar v2 de Arais, con el pelo y la chaqueta que elija aquí
+// (`v2`). Los atuendos clásicos (Correcaminos: una base y una opción por prenda, con piezas
+// sueltas en static/arte/armario) siguen guardados y se pueden poner en su lugar (`activo`).
+// No cambia el tamaño del jugador ni viaja por la red: los demás te ven con el v2 de tu color.
+import { leerOpcionesV2, OPCIONES_ORIGINALES, type OpcionesV2 } from './recambios-v2';
 
 export const RUTA_ARMARIO = '/arte/armario';
 
@@ -52,7 +54,17 @@ export const SIN_PRENDA = -1;
 
 export type Piezas = Record<Prenda, number>;
 export type Atuendo = { id: string; nombre: string; base: Base; piezas: Piezas };
-export type Armario = { v: 1; atuendos: Atuendo[]; /** null: avatar de bloques. */ activo: string | null };
+export type Armario = {
+	v: 1;
+	atuendos: Atuendo[];
+	/** El atuendo clásico puesto; null: el avatar v2 (por defecto). */
+	activo: string | null;
+	/**
+	 * Pelo y chaqueta del avatar v2. Campo agregado sin cambiar la versión: lo que se guardó antes
+	 * se lee igual (con las opciones originales) y una versión anterior del juego lo ignora.
+	 */
+	v2: OpcionesV2;
+};
 
 export const CLAVE_ARMARIO = 'myria.armario';
 export const MAX_ATUENDOS = 8;
@@ -65,8 +77,8 @@ export function correcaminos(id = 'correcaminos'): Atuendo {
 	return { id, nombre: 'Correcaminos', base: 'corredora', piezas: { ...PIEZAS_ORIGINALES } };
 }
 
-/** Sin nada guardado el jugador sigue con el avatar de bloques: vestirse es algo que se elige. */
-export const ARMARIO_INICIAL: Armario = { v: 1, atuendos: [correcaminos()], activo: null };
+/** Sin nada guardado el jugador lleva el avatar v2 original; el Correcaminos queda a mano. */
+export const ARMARIO_INICIAL: Armario = { v: 1, atuendos: [correcaminos()], activo: null, v2: { ...OPCIONES_ORIGINALES } };
 
 const nn = (n: number) => String(n).padStart(2, '0');
 export const archivoBase = (b: Base) => `base-${b}.glb.gz`;
@@ -114,7 +126,7 @@ function leerAtuendo(crudo: unknown): Atuendo | null {
 
 type Guardar = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Lee el armario; lo dañado o de otra versión se descarta y queda el inicial (avatar de bloques). */
+/** Lee el armario; lo dañado o de otra versión se descarta y queda el inicial (avatar v2). */
 export function leerArmario(almacen: Guardar | undefined): Armario {
 	let crudo: unknown;
 	try {
@@ -123,14 +135,14 @@ export function leerArmario(almacen: Guardar | undefined): Armario {
 		crudo = null;
 	}
 	if (!crudo || typeof crudo !== 'object' || (crudo as { v?: unknown }).v !== 1) return structuredClone(ARMARIO_INICIAL);
-	const c = crudo as { atuendos?: unknown; activo?: unknown };
+	const c = crudo as { atuendos?: unknown; activo?: unknown; v2?: unknown };
 	const atuendos: Atuendo[] = [];
 	for (const a of Array.isArray(c.atuendos) ? c.atuendos : []) {
 		const bueno = leerAtuendo(a);
 		if (bueno && !atuendos.some((x) => x.id === bueno.id) && atuendos.length < MAX_ATUENDOS) atuendos.push(bueno);
 	}
 	const activo = typeof c.activo === 'string' && atuendos.some((a) => a.id === c.activo) ? c.activo : null;
-	return { v: 1, atuendos, activo };
+	return { v: 1, atuendos, activo, v2: leerOpcionesV2(c.v2) };
 }
 
 /** Guarda; devuelve false si el navegador no deja (sin espacio o en modo privado). */
@@ -144,7 +156,7 @@ export function guardarArmario(almacen: Guardar | undefined, a: Armario): boolea
 	}
 }
 
-/** El atuendo que lleva puesto el jugador, o null si va con el avatar de bloques. */
+/** El atuendo clásico que lleva puesto el jugador, o null si va con el avatar v2. */
 export function atuendoActivo(a: Armario): Atuendo | null {
 	return a.atuendos.find((x) => x.id === a.activo) ?? null;
 }

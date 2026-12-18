@@ -23,6 +23,7 @@ import {
 	type Atuendo
 } from './armario';
 import { armarModelo } from './vestuario';
+import { OPCIONES_ORIGINALES } from './recambios-v2';
 
 const carpeta = `static${RUTA_ARMARIO}`;
 const abrir = async (nombre: string) => {
@@ -81,9 +82,10 @@ describe('piezas del armario', () => {
 });
 
 describe('atuendos guardados', () => {
-	test('sin nada guardado se juega con el avatar de bloques y se ofrece el Correcaminos', () => {
+	test('sin nada guardado se juega con el avatar v2 original y se ofrece el Correcaminos', () => {
 		const a = leerArmario(memoria());
 		expect(a.activo).toBeNull();
+		expect(a.v2).toEqual(OPCIONES_ORIGINALES);
 		expect(atuendoActivo(a)).toBeNull();
 		expect(a.atuendos).toEqual([correcaminos()]);
 		expect(ARMARIO_INICIAL.activo).toBeNull();
@@ -92,7 +94,7 @@ describe('atuendos guardados', () => {
 	test('guarda varios atuendos y el puesto, y los vuelve a leer igual', () => {
 		const m = memoria();
 		const otro: Atuendo = { id: 'b', nombre: 'Lluvia', base: 'corredor', piezas: { ...correcaminos().piezas, botas: 3, capa: SIN_PRENDA } };
-		expect(guardarArmario(m, { v: 1, atuendos: [correcaminos(), otro], activo: 'b' })).toBe(true);
+		expect(guardarArmario(m, { v: 1, atuendos: [correcaminos(), otro], activo: 'b', v2: { ...OPCIONES_ORIGINALES } })).toBe(true);
 		const leido = leerArmario(m);
 		expect(leido.atuendos).toEqual([correcaminos(), otro]);
 		expect(atuendoActivo(leido)).toEqual(otro);
@@ -107,7 +109,25 @@ describe('atuendos guardados', () => {
 		]);
 	});
 
-	test('lo dañado no rompe nada: piezas fuera del catálogo vuelven a la original y el puesto perdido a bloques', () => {
+	test('lo guardado antes del avatar v2 se lee igual: atuendos y el puesto siguen, con el v2 original', () => {
+		const viejo = { v: 1, atuendos: [{ ...correcaminos('mio'), nombre: 'Mío', piezas: { ...correcaminos().piezas, pelo: 4 } }], activo: 'mio' };
+		const leido = leerArmario(memoria(JSON.stringify(viejo)));
+		expect(leido.atuendos).toEqual(viejo.atuendos);
+		expect(atuendoActivo(leido)?.id).toBe('mio');
+		expect(leido.v2).toEqual(OPCIONES_ORIGINALES);
+		// Y quien no se había puesto nada pasa al v2 (antes era el avatar de bloques).
+		expect(atuendoActivo(leerArmario(memoria(JSON.stringify({ ...viejo, activo: null }))))).toBeNull();
+	});
+
+	test('el pelo y la chaqueta del v2 se guardan y siguen al recargar; lo raro vuelve al original', () => {
+		const m = memoria();
+		expect(guardarArmario(m, { ...structuredClone(ARMARIO_INICIAL), v2: { pelo: 1, chaqueta: 1 } })).toBe(true);
+		expect(leerArmario(m).v2).toEqual({ pelo: 1, chaqueta: 1 });
+		const raro = leerArmario(memoria(JSON.stringify({ v: 1, atuendos: [], activo: null, v2: { pelo: 7, chaqueta: 'larga', capa: 1 } })));
+		expect(raro.v2).toEqual(OPCIONES_ORIGINALES);
+	});
+
+	test('lo dañado no rompe nada: piezas fuera del catálogo vuelven a la original y el puesto perdido al v2', () => {
 		expect(leerArmario(memoria('{no es json')).activo).toBeNull();
 		expect(leerArmario(memoria('{"v":2,"atuendos":[],"activo":"x"}'))).toEqual(structuredClone(ARMARIO_INICIAL));
 		const raro = leerArmario(
@@ -135,7 +155,7 @@ describe('atuendos guardados', () => {
 	test('no guarda más de ocho atuendos ni nombres larguísimos', () => {
 		const m = memoria();
 		const muchos = Array.from({ length: 12 }, (_, i) => ({ ...correcaminos(`a${i}`), nombre: 'x'.repeat(100) }));
-		guardarArmario(m, { v: 1, atuendos: muchos, activo: null });
+		guardarArmario(m, { v: 1, atuendos: muchos, activo: null, v2: { ...OPCIONES_ORIGINALES } });
 		const leido = leerArmario(m);
 		expect(leido.atuendos).toHaveLength(MAX_ATUENDOS);
 		expect(leido.atuendos[0].nombre.length).toBeLessThanOrEqual(24);
