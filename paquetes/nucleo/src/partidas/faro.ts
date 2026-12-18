@@ -19,43 +19,81 @@ export const LIMITE_CARRERA = 10 * 60;
 /** Lo mínimo entre dos puertas: dos avisos seguidos de la misma no cuentan doble. */
 export const ENTRE_PUERTAS = 700;
 
-// --- La pista: un estadio (dos rectas y dos curvas) con el faro en medio. ---
+// --- Recta de salida, gran curva oriental del Faro, eses del norte y horquilla occidental. ---
 
-export const PISTA = { recta: 36, radio: 12, ancho: 7, margen: 6, puertas: 8 } as const;
+export const PISTA = { recta: 63, ancho: 10, puertas: 12 } as const;
 const MEDIO = PISTA.ancho / 2;
-const C1X = PISTA.margen + MEDIO + PISTA.radio;
-const C2X = C1X + PISTA.recta;
-const CZ = PISTA.margen + MEDIO + PISTA.radio;
-export const ARENA_FARO = { ancho: C1X + C2X, fondo: CZ * 2 };
-export const FARO = { x: (C1X + C2X) / 2, z: CZ, radio: 2.4, alto: 12 };
-const TRAMO_CURVA = Math.PI * PISTA.radio;
-export const LARGO_PISTA = 2 * PISTA.recta + 2 * TRAMO_CURVA;
+export const ARENA_FARO = { ancho: 126, fondo: 96 };
+export const FARO = { x: 86.5, z: 50.5, radio: 3.8, alto: 16 };
+type XZ = readonly [number, number];
+
+/** Tramos cúbicos unidos por tangentes. Eje Z crece al sur. */
+export const TRAZADO_FARO = [
+	[[23, 76], [45, 76], [68, 76], [86, 76]],
+	[[86, 76], [103, 76], [112, 61], [105, 48]],
+	[[105, 48], [98, 35], [102, 28], [91, 22]],
+	[[91, 22], [77.8, 14.8], [72, 36], [58, 29]],
+	[[58, 29], [45, 22.5], [42, 13], [27, 17]],
+	[[27, 17], [10, 21.533], [9, 35], [11, 51]],
+	[[11, 51], [12, 59], [13, 76], [23, 76]]
+] as const satisfies readonly (readonly [XZ, XZ, XZ, XZ])[];
 
 export type PuntoPista = { x: number; z: number; tx: number; tz: number };
 
-/** El punto del centro de la pista a s metros de la salida (gira a la derecha, como el reloj visto desde arriba en el mapa). */
-export function puntoDePista(s: number): PuntoPista {
-	const L = LARGO_PISTA;
-	let d = ((s % L) + L) % L;
-	const R = PISTA.radio;
-	if (d < PISTA.recta) return { x: C1X + d, z: CZ + R, tx: 1, tz: 0 };
-	d -= PISTA.recta;
-	if (d < TRAMO_CURVA) {
-		const a = d / R;
-		return { x: C2X + R * Math.sin(a), z: CZ + R * Math.cos(a), tx: Math.cos(a), tz: -Math.sin(a) };
-	}
-	d -= TRAMO_CURVA;
-	if (d < PISTA.recta) return { x: C2X - d, z: CZ - R, tx: -1, tz: 0 };
-	d -= PISTA.recta;
-	const a = d / R;
-	return { x: C1X - R * Math.sin(a), z: CZ - R * Math.cos(a), tx: -Math.cos(a), tz: Math.sin(a) };
+function puntoCubico(b: (typeof TRAZADO_FARO)[number], t: number): PuntoPista {
+	const u = 1 - t;
+	const pos = (d: 0 | 1) => u ** 3 * b[0][d] + 3 * u * u * t * b[1][d] + 3 * u * t * t * b[2][d] + t ** 3 * b[3][d];
+	const derivada = (d: 0 | 1) => u * u * (b[1][d] - b[0][d]) + 2 * u * t * (b[2][d] - b[1][d]) + t * t * (b[3][d] - b[2][d]);
+	const dx = derivada(0);
+	const dz = derivada(1);
+	const l = Math.hypot(dx, dz);
+	return { x: pos(0), z: pos(1), tx: dx / l, tz: dz / l };
 }
 
-/** Distancia de un punto al centro de la pista (0 = en medio; más de la mitad del ancho = fuera). */
+const CORTES = 40;
+const LINEA: (PuntoPista & { s: number })[] = [];
+for (const [i, bez] of TRAZADO_FARO.entries()) {
+	for (let f = i === 0 ? 0 : 1; f <= CORTES; f++) {
+		const p = puntoCubico(bez, f / CORTES);
+		const a = LINEA[LINEA.length - 1];
+		LINEA.push({ ...p, s: a ? a.s + Math.hypot(p.x - a.x, p.z - a.z) : 0 });
+	}
+}
+export const LARGO_PISTA = LINEA[LINEA.length - 1].s;
+
+/** Punto a s metros por longitud de arco; se interpola una tabla compartida por todos los pilotos. */
+export function puntoDePista(s: number): PuntoPista {
+	const d = ((s % LARGO_PISTA) + LARGO_PISTA) % LARGO_PISTA;
+	let lo = 0;
+	let hi = LINEA.length - 1;
+	while (hi - lo > 1) {
+		const m = (lo + hi) >> 1;
+		if (LINEA[m].s <= d) lo = m;
+		else hi = m;
+	}
+	const a = LINEA[lo];
+	const b = LINEA[hi];
+	const t = (d - a.s) / (b.s - a.s);
+	const tx = a.tx + (b.tx - a.tx) * t;
+	const tz = a.tz + (b.tz - a.tz) * t;
+	const l = Math.hypot(tx, tz);
+	return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: tx / l, tz: tz / l };
+}
+
+/** Distancia exacta a la polilínea que también usa puntoDePista. */
 export function distanciaAPista(x: number, z: number): number {
-	if (x >= C1X && x <= C2X) return Math.abs(Math.abs(z - CZ) - PISTA.radio);
-	const cx = x < C1X ? C1X : C2X;
-	return Math.abs(Math.hypot(x - cx, z - CZ) - PISTA.radio);
+	let min = Infinity;
+	for (let i = 1; i < LINEA.length; i++) {
+		const a = LINEA[i - 1];
+		const b = LINEA[i];
+		const dx = b.x - a.x;
+		const dz = b.z - a.z;
+		const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+		const ex = x - a.x - dx * u;
+		const ez = z - a.z - dz * u;
+		min = Math.min(min, ex * ex + ez * ez);
+	}
+	return Math.sqrt(min);
 }
 
 export const enPista = (x: number, z: number) => distanciaAPista(x, z) <= MEDIO;
@@ -193,7 +231,7 @@ const cerrar = (e: EstadoFaro, ahora: number): EstadoFaro => ({ ...e, fase: 'fin
 
 export const faro: Reglas<ConfigFaro, EstadoFaro, AccionFaro, EstadoFaro> = {
 	id: 'vuelta-al-faro',
-	version: 1,
+	version: 2, // circuito nuevo: no mezclar invitados con un trazado antiguo
 	minJugadores: 1,
 	maxJugadores: 4,
 	configurar: configurarFaro,
@@ -259,13 +297,15 @@ export function arenaFaro(): Plantilla {
 			const cx = x + 0.5;
 			const cz = z + 0.5;
 			const d = distanciaAPista(cx, cz);
-			let m = JADE;
+			let m = Math.hypot(cx - FARO.x, cz - FARO.z) <= FARO.radio ? MARFIL : JADE;
 			if (d <= MEDIO) {
 				m = PIZARRA;
 				// Bordillo a rayas en las orillas.
 				if (d > MEDIO - 1) m = Math.floor((cx + cz) / 2) % 2 ? AMBAR : MARFIL;
+				// Separador discontinuo para leer la recta de adelantamiento.
+				if (cx > 24 && cx < 85 && cz === 76.5 && Math.floor(cx - 24) % 6 < 2) m = MARFIL;
 				// Línea de salida a cuadros.
-				if (Math.abs(cx - salidaP.x) < 1) m = (Math.floor(cz) + Math.floor(cx)) % 2 ? MARFIL : PIZARRA;
+				if (Math.abs(cx - salidaP.x) < 1 && Math.abs(cz - salidaP.z) <= MEDIO) m = (Math.floor(cz) + Math.floor(cx)) % 2 ? MARFIL : PIZARRA;
 			}
 			terreno.poner(x, 0, z, m);
 			protegidas.add(`${x},0,${z}`);

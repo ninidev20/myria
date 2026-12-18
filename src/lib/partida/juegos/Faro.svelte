@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { skinFaro } from '../../juego/arte-faro';
 	// Vuelta al Faro, en pantalla. Cada quien conduce su coche aquí mismo (sin esperar a la red) y
 	// avisa al anfitrión cuando cruza la puerta que sigue; las vueltas y el orden los decide la mesa.
 	// La pista es nueva en cada partida y no escribe bloques ni toca mundos guardados.
@@ -31,6 +32,7 @@
 	import type { PropsJuego } from '../juegos';
 	import { reloj } from '../tiempo';
 	import { crearPoses } from '../poses';
+	import { cocheRivalVisual, type EstadoFaroSolo } from './faro-solo';
 
 	let { sesion, enlace, modo, salir }: PropsJuego = $props();
 
@@ -50,7 +52,7 @@
 	const config = $derived({ ...FARO_POR_DEFECTO, ...((mesa?.config ?? {}) as Partial<ConfigFaro>) });
 	const juego = $derived(!!estado && mesa!.enRonda.includes(s.yo));
 	const espera = $derived(!mesa || mesa.fase === 'espera');
-	const apodos = $derived(new Map(mesa?.jugadores.map((j) => [j.id, j]) ?? []));
+	const apodos = $derived(new Map((estado?.jugadores ?? mesa?.jugadores ?? []).map((j) => [j.id, j])));
 	const mio = $derived(estado?.progreso[s.yo] ?? null);
 	const quedan = $derived(estado && estado.fase === 'cuenta' ? Math.max(0, Math.ceil((estado.hasta - ahora) / 1000)) : 0);
 	const orden = $derived(estado ? posiciones(estado) : []);
@@ -139,6 +141,8 @@
 	const poses = crearPoses(s, partida);
 	function alCuadro(_dt: number, e: Escena) {
 		poses(e, apodos);
+		// La cámara va detrás del kart propio; la de caminar de Myria no cambia.
+		e.seguir({ x: coche.x, y: 1, z: coche.z, giro: coche.giro });
 		const piezas: Pieza[] = [];
 		const proxima = pasadasLocal % PISTA.puertas;
 		for (let n = 0; n < PISTA.puertas; n++) {
@@ -147,9 +151,16 @@
 			piezas.push({ tipo: 'puerta', x: p.x, y: 1, z: p.z, giro: giroDe(p.tx, p.tz), ancho: PISTA.ancho + 1, color: toca ? '#f4b81c' : n === 0 ? '#fbf6e8' : '#d6e4f0', tenue: !toca, id: `p${n}` });
 		}
 		const color = (id: string) => COLORES_AVATAR[(apodos.get(id)?.color ?? 0) % COLORES_AVATAR.length];
-		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo });
+		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo, kart: skinFaro(s.yo, modo === 'solo', apodos.get(s.yo)?.color ?? 0) });
 		for (const [id, pose] of s.poses())
-			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id });
+			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id, kart: skinFaro(id, false, apodos.get(id)?.color ?? 0) });
+		if (modo === 'solo' && estado && 'rivales' in estado) {
+			const solo = estado as EstadoFaroSolo;
+			for (const r of solo.rivales) {
+				const pose = cocheRivalVisual(r, solo, Date.now() + s.desfase());
+				piezas.push({ tipo: 'coche', x: pose.x, y: 1, z: pose.z, giro: pose.giro, color: color(r.piloto.id), id: r.piloto.id, kart: skinFaro(r.piloto.id, true, 0) });
+			}
+		}
 		e.piezas(piezas);
 
 		const p = puerta(proxima);
@@ -186,7 +197,7 @@
 <Explorador
 	{partida}
 	{titulo}
-	etiqueta={modo === 'solo' ? 'CARRERAS · CONTRA EL RELOJ' : 'CARRERAS · PARTIDA POR ENLACE'}
+	etiqueta={modo === 'solo' ? 'CARRERAS · CONTRA 3 PILOTOS' : 'CARRERAS · PARTIDA POR ENLACE'}
 	acciones={{ primario: 'Volver a la pista', secundario: 'Volver a la pista' }}
 	primario={() => corriendo() && volverALaPista()}
 	secundario={() => {}}
@@ -194,7 +205,8 @@
 	alEscena={(e) => (escena = e)}
 	{alCuadro}
 	{mando}
-	ayuda="W o ↑ · Acelerar / S o ↓ · Frenar y reversa / A D · Girar / R · Volver a la pista / V · Vista"
+	ayuda="W o ↑ · Acelerar / S o ↓ · Frenar y reversa / A D · Girar / R · Volver a la pista"
+	vistaFija
 	quieto={espera}
 >
 	{#snippet botones()}
@@ -217,7 +229,7 @@
 						<dl class="datos">
 							<div><dt>Vueltas</dt><dd>{config.vueltas} alrededor del faro</dd></div>
 							<div><dt>Puertas</dt><dd>{PISTA.puertas} por vuelta, en orden: la que sigue brilla en ámbar</dd></div>
-							<div><dt>Jugadores</dt><dd>hasta {mesa?.max ?? 4}; solo es contra el reloj</dd></div>
+							<div><dt>Jugadores</dt><dd>{modo === 'solo' ? 'tú y tres pilotos' : `hasta ${mesa?.max ?? 4}`}</dd></div>
 						</dl>
 						<p class="nota">En PC: W o ↑ acelera, S frena, A y D giran. En el celular: la palanca adelante acelera y de lado gira.</p>
 					{/snippet}

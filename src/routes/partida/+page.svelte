@@ -5,9 +5,8 @@
 	// cuando lo cierra; nada de esto toca Mis mundos.
 	import { onMount, type Component } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { CualquierReglas } from '@myria/nucleo';
 	import '#lib/partida/vista/panel.css';
-	import { CATEGORIAS, juegoDe, jugadoresDe, modosDe, revisionDe, type FichaJuego, type PropsJuego } from '#lib/partida/juegos.ts';
+	import { CATEGORIAS, juegoDe, jugadoresDe, modosDe, revisionDe, type FichaJuego, type ModuloJuego, type PropsJuego } from '#lib/partida/juegos.ts';
 	import type { MotivoCierre, Sesion } from '#lib/partida/sesion.ts';
 	import { EDITABLES, leerVariantes, type Variante } from '#lib/partida/variantes.ts';
 
@@ -85,7 +84,7 @@
 		return limpio || 'Jugador';
 	}
 
-	async function cargar(): Promise<{ reglas: CualquierReglas; Pantalla: Component<PropsJuego> } | null> {
+	async function cargar(): Promise<ModuloJuego | null> {
 		try {
 			return await ficha!.cargar();
 		} catch {
@@ -116,8 +115,9 @@
 		const m = await cargar();
 		if (!m) return;
 		const { Anfitrion } = await import('#lib/partida/sesion.ts');
-		const config = m.reglas.configurar(variante?.datos ?? {});
-		const s = new Anfitrion(m.reglas, config, revisionDe(m.reglas, config), nombreJugador(), null);
+		const reglas = m.reglasSolo ?? m.reglas;
+		const config = reglas.configurar(variante?.datos ?? {});
+		const s = new Anfitrion(reglas, config, revisionDe(reglas, config), nombreJugador(), null);
 		s.iniciar();
 		modo = 'solo';
 		enlace = null;

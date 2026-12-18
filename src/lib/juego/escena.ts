@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import {
 	claveSector,
+	CLAVE_ARENA_FARO, FARO, LADO,
 	type Colocacion,
 	type DecoradoClasico,
 	type DecoradoKit,
@@ -21,11 +22,12 @@ import {
 	type Vec3
 } from '@myria/nucleo';
 import { COLORES_AVATAR, crearAvatar, type Avatar } from './avatar';
-import { distanciaMeta, opacidadAvatar, pivote, posicionDeCamara, suavizarDistancia, TERCERA } from './camara';
+import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion, type Rumbo } from './camara';
 import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
+import { abrirArteFaro } from './arte-faro';
 import { crearRotulos, type Pieza, type Rotulo } from './rotulos';
 import { brotesDeSector } from './pasto';
 import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Viento } from './vegetacion';
@@ -56,6 +58,8 @@ export type Escena = {
 	 * para la mira fija del centro. La partida recibe el rayo de la cámara por ese punto.
 	 */
 	apuntar(cursor: { x: number; y: number } | null): void;
+	/** Cámara detrás de un coche que se mueve por su cuenta (no del avatar); null la suelta. */
+	seguir(coche: Rumbo | null): void;
 	/** Lo que muestra el bloque fantasma ahora (la misma elección que usará poner). */
 	seleccion(): Previa | null;
 	/** Los demás jugadores de una partida (los que no se nombran se quitan). */
@@ -213,6 +217,9 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	}
 
 	// --- Bloques ---
+	const arteFaro = partida.plantilla.clave === CLAVE_ARENA_FARO ? abrirArteFaro() : undefined;
+	let ocultaFaro: ((x: number, y: number, z: number) => boolean) | undefined;
+	let motorFaro: THREE.AnimationMixer | undefined;
 	const sectores = new Map<string, THREE.Mesh[]>();
 	const grupo = new THREE.Group();
 	escena.add(grupo);
@@ -237,7 +244,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		}
 		sectores.delete(clave);
 		const [sx, sy, sz] = clave.split(',').map(Number);
-		const { opaca, vidrio } = mallaDeSector(partida.terreno, sx, sy, sz, kit?.tapadas, DETALLES[perfil.cesped]);
+		const { opaca, vidrio } = mallaDeSector(partida.terreno, sx, sy, sz, kit?.tapadas, DETALLES[perfil.cesped], ocultaFaro);
 		const mallas: THREE.Mesh[] = [];
 		if (opaca.caras) {
 			const m = new THREE.Mesh(geometria(opaca), listaOpaca);
@@ -376,10 +383,13 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const ajenos = new Map<string, Avatar>();
 	const grupoMarcas = new THREE.Group();
 	escena.add(grupoMarcas);
-	const tablero = crearRotulos();
+	const tablero = crearRotulos(arteFaro?.kart, reducido);
 	escena.add(tablero.objeto);
 	let vistaActual: Vista = 'primera';
 	let distanciaCamara: number = TERCERA.minima;
+	/** Coche al que sigue la cámara (Vuelta al Faro); null con los controles de caminar. */
+	let seguido: Rumbo | null = null;
+	const persecucion: Persecucion = { giro: 0, distancia: 0, ultimo: null };
 	let cursor: { x: number; y: number } | null = null;
 	const lanzador = new THREE.Raycaster();
 	const centro0 = new THREE.Vector2();
@@ -536,6 +546,27 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		decorado.add(plantas);
 	}
 
+	if (arteFaro) {
+		requestAnimationFrame(() => setTimeout(() => {
+			if (cerrada) return;
+			void arteFaro.faro().then(g => {
+				if (!g || cerrada) return;
+				g.scene.position.set(FARO.x,1,FARO.z);
+				g.scene.scale.setScalar(2);
+				escena.add(g.scene);
+				if (!reducido && g.animations.length) {
+					motorFaro = new THREE.AnimationMixer(g.scene);
+					motorFaro.clipAction(g.animations[0]).play();
+				}
+				const x0=Math.floor(FARO.x)-1, z0=Math.floor(FARO.z)-1;
+				ocultaFaro=(x,y,z) => y>=1 && y<=FARO.alto && x>=x0 && x<=x0+2 && z>=z0 && z<=z0+2;
+				for (let sx=Math.floor((x0-1)/LADO);sx<=Math.floor((x0+3)/LADO);sx++)
+					for (let sz=Math.floor((z0-1)/LADO);sz<=Math.floor((z0+3)/LADO);sz++)
+						for (let sy=0;sy<=Math.floor((FARO.alto+1)/LADO);sy++) dibujarSector(claveSector(sx,sy,sz));
+				canvas.dataset.faroArte='listo';
+			});
+		}, 0));
+	}
 	canvas.dataset.kit = 'cargando';
 	const completa = new Promise<void>((resolver) => {
 		// Primero se dibuja y se juega; lo del kit empieza después del primer cuadro.
@@ -563,12 +594,16 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		apuntar(c) {
 			cursor = c;
 		},
+		seguir(coche) {
+			seguido = coche;
+			if (!coche) persecucion.ultimo = null;
+		},
 		seleccion() {
 			return previaActual;
 		},
 		otros(lista) {
 			const vivos = new Set<string>();
-			for (const o of lista) {
+			for (const o of arteFaro ? [] : lista) {
 				vivos.add(o.id);
 				let a = ajenos.get(o.id);
 				if (!a) {
@@ -627,8 +662,13 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			const ojos = partida.ojos();
 			ojosY = ojos.y - ojosY > 2 || ojosY - ojos.y > 0.01 ? ojos.y : ojosY + (ojos.y - ojosY) * Math.min(1, dt * 14);
 			camara.rotation.set(partida.inclinacion, partida.giro, 0);
-			const tercera = vistaActual === 'tercera';
-			if (tercera) {
+			const tercera = vistaActual === 'tercera' && !seguido;
+			if (seguido) {
+				const solidos = { terreno: partida.terreno, obstaculos: partida.plantilla.obstaculos };
+				const { posicion: c, mira } = pasoPersecucion(persecucion, seguido, solidos, dt);
+				camara.position.set(c.x, c.y, c.z);
+				camara.lookAt(mira.x, mira.y, mira.z);
+			} else if (tercera) {
 				const solidos = { terreno: partida.terreno, obstaculos: partida.plantilla.obstaculos };
 				const dir = partida.direccion();
 				const desde = pivote({ x: ojos.x, y: ojosY, z: ojos.z }, solidos);
@@ -640,12 +680,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			} else {
 				camara.position.set(ojos.x, ojosY, ojos.z);
 			}
-			avatar.objeto.visible = tercera;
+			avatar.objeto.visible = tercera && !arteFaro;
 			camara.updateMatrixWorld();
 
 			// Apuntar: en primera con mira fija, desde los ojos (lo de siempre); si no, el rayo de
 			// la cámara por la mira o por el cursor. La partida valida alcance y vista desde los ojos.
-			if (!tercera && !cursor) partida.apuntarCon(null);
+			if (seguido || (!tercera && !cursor)) partida.apuntarCon(null);
 			else {
 				lanzador.setFromCamera(cursor ? centro0.set(cursor.x, cursor.y) : centro0.set(0, 0), camara);
 				const { origin: o, direction: d } = lanzador.ray;
@@ -679,6 +719,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			nubes?.animar(tiempo, camara);
 			for (const a of animar) a(tiempo);
 			umbral?.animar(tiempo, dt, camara);
+			if (motorFaro && !document.hidden) motorFaro.update(dt);
 			renderer.render(escena, camara);
 		},
 		tamano(nuevoAncho, nuevoAlto) {
@@ -708,6 +749,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			for (const a of ajenos.values()) a.dispose();
 			this.marcas([]);
 			tablero.dispose();
+			motorFaro?.stopAllAction();
+			arteFaro?.dispose();
 			for (const mallas of sectores.values()) for (const m of mallas) m.geometry.dispose();
 			for (const mallas of vegetacion.values()) for (const m of mallas) m.dispose();
 			nubes?.dispose();

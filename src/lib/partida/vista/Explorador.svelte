@@ -43,13 +43,15 @@
 		mando?: (entrada: Omit<Entrada, 'giro'>, dt: number) => void;
 		/** Ayuda propia de los controles, en lugar de la de caminar y apuntar. */
 		ayuda?: string;
+		/** La cámara la pone el juego (p. ej. detrás del coche): sin V ni opción de vista. */
+		vistaFija?: boolean;
 		hud?: Snippet;
 		botones?: Snippet;
 		barra?: Snippet;
 		menu?: Snippet;
 	};
 
-	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, hud, botones, barra, menu }: Props = $props();
+	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, vistaFija = false, hud, botones, barra, menu }: Props = $props();
 
 	let lienzo = $state<HTMLCanvasElement>();
 	let dialogoPausa = $state<HTMLDialogElement>();
@@ -249,8 +251,9 @@
 		if (alTecla?.(e)) return;
 		if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyV' || e.code === 'KeyC')) {
 			if (e.repeat) return;
-			if (e.code === 'KeyV') cambiarVista(otraVista(vista));
-			else cambiarPuntero(otroPuntero(puntero));
+			if (e.code === 'KeyV') {
+				if (!vistaFija) cambiarVista(otraVista(vista));
+			} else cambiarPuntero(otroPuntero(puntero));
 			return;
 		}
 		if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -467,6 +470,7 @@
 			Sensibilidad de la mirada
 			<input type="range" min="0.4" max="2.5" step="0.1" bind:value={sensibilidad} />
 		</label>
+		{#if !vistaFija}
 		<fieldset class="calidad">
 			<legend>Vista (V)</legend>
 			{#each [['primera', 'Primera persona'], ['tercera', 'Tercera persona']] as const as [valor, texto] (valor)}
@@ -476,6 +480,7 @@
 				</label>
 			{/each}
 		</fieldset>
+		{/if}
 		{#if !tactil}
 			<fieldset class="calidad">
 				<legend>Puntero (C)</legend>
