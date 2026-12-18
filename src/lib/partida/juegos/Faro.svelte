@@ -31,6 +31,7 @@
 	import type { PropsJuego } from '../juegos';
 	import { reloj } from '../tiempo';
 	import { crearPoses } from '../poses';
+	import { cocheRivalVisual, type EstadoFaroSolo } from './faro-solo';
 
 	let { sesion, enlace, modo, salir }: PropsJuego = $props();
 
@@ -50,7 +51,7 @@
 	const config = $derived({ ...FARO_POR_DEFECTO, ...((mesa?.config ?? {}) as Partial<ConfigFaro>) });
 	const juego = $derived(!!estado && mesa!.enRonda.includes(s.yo));
 	const espera = $derived(!mesa || mesa.fase === 'espera');
-	const apodos = $derived(new Map(mesa?.jugadores.map((j) => [j.id, j]) ?? []));
+	const apodos = $derived(new Map((estado?.jugadores ?? mesa?.jugadores ?? []).map((j) => [j.id, j])));
 	const mio = $derived(estado?.progreso[s.yo] ?? null);
 	const quedan = $derived(estado && estado.fase === 'cuenta' ? Math.max(0, Math.ceil((estado.hasta - ahora) / 1000)) : 0);
 	const orden = $derived(estado ? posiciones(estado) : []);
@@ -150,6 +151,13 @@
 		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo });
 		for (const [id, pose] of s.poses())
 			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id });
+		if (modo === 'solo' && estado && 'rivales' in estado) {
+			const solo = estado as EstadoFaroSolo;
+			for (const r of solo.rivales) {
+				const pose = cocheRivalVisual(r, solo, Date.now() + s.desfase());
+				piezas.push({ tipo: 'coche', x: pose.x, y: 1, z: pose.z, giro: pose.giro, color: color(r.piloto.id), id: r.piloto.id });
+			}
+		}
 		e.piezas(piezas);
 
 		const p = puerta(proxima);
@@ -186,7 +194,7 @@
 <Explorador
 	{partida}
 	{titulo}
-	etiqueta={modo === 'solo' ? 'CARRERAS · CONTRA EL RELOJ' : 'CARRERAS · PARTIDA POR ENLACE'}
+	etiqueta={modo === 'solo' ? 'CARRERAS · CONTRA 3 PILOTOS' : 'CARRERAS · PARTIDA POR ENLACE'}
 	acciones={{ primario: 'Volver a la pista', secundario: 'Volver a la pista' }}
 	primario={() => corriendo() && volverALaPista()}
 	secundario={() => {}}
@@ -217,7 +225,7 @@
 						<dl class="datos">
 							<div><dt>Vueltas</dt><dd>{config.vueltas} alrededor del faro</dd></div>
 							<div><dt>Puertas</dt><dd>{PISTA.puertas} por vuelta, en orden: la que sigue brilla en ámbar</dd></div>
-							<div><dt>Jugadores</dt><dd>hasta {mesa?.max ?? 4}; solo es contra el reloj</dd></div>
+							<div><dt>Jugadores</dt><dd>{modo === 'solo' ? 'tú y tres pilotos' : `hasta ${mesa?.max ?? 4}`}</dd></div>
 						</dl>
 						<p class="nota">En PC: W o ↑ acelera, S frena, A y D giran. En el celular: la palanca adelante acelera y de lado gira.</p>
 					{/snippet}

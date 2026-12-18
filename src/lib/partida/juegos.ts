@@ -24,7 +24,7 @@ export type PropsJuego = {
 	salir: () => void;
 };
 
-export type ModuloJuego = { reglas: CualquierReglas; Pantalla: Component<PropsJuego> };
+export type ModuloJuego = { reglas: CualquierReglas; reglasSolo?: CualquierReglas; Pantalla: Component<PropsJuego> };
 
 export type FichaJuego = {
 	id: string;

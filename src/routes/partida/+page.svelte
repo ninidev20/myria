@@ -116,8 +116,9 @@
 		const m = await cargar();
 		if (!m) return;
 		const { Anfitrion } = await import('#lib/partida/sesion.ts');
-		const config = m.reglas.configurar(variante?.datos ?? {});
-		const s = new Anfitrion(m.reglas, config, revisionDe(m.reglas, config), nombreJugador(), null);
+		const reglas = m.reglasSolo ?? m.reglas;
+		const config = reglas.configurar(variante?.datos ?? {});
+		const s = new Anfitrion(reglas, config, revisionDe(reglas, config), nombreJugador(), null);
 		s.iniciar();
 		modo = 'solo';
 		enlace = null;
