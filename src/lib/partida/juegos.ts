@@ -61,7 +61,7 @@ export const JUEGOS: FichaJuego[] = [
 	{
 		id: 'vuelta-al-faro',
 		nombre: 'Vuelta al Faro',
-		descripcion: 'Una carrera de coches alrededor del faro: 3, 2, 1, puertas en orden y tres vueltas.',
+		descripcion: 'Tres vueltas al faro: una recta de adelantamiento, eses y una horquilla. Corre contra tres pilotos o invita a tus amigos.',
 		categoria: 'carreras',
 		jugadores: { min: 1, max: 4 },
 		solo: 'listo',

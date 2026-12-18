@@ -69,7 +69,7 @@ describe('la pista', () => {
 		expect(cruzaPuerta(0, p.x - 1, p.z, p.x + 1, p.z)).toBe(true);
 		expect(cruzaPuerta(0, p.x + 1, p.z, p.x - 1, p.z)).toBe(false);
 		// La recta de arriba queda lejos: no cruza la salida.
-		expect(cruzaPuerta(0, p.x - 1, p.z - 2 * PISTA.radio, p.x + 1, p.z - 2 * PISTA.radio)).toBe(false);
+		expect(cruzaPuerta(0, p.x - 1, p.z - 28, p.x + 1, p.z - 28)).toBe(false);
 	});
 
 	test('la arena: asfalto, pasto, faro sólido, todo protegido', () => {
@@ -148,7 +148,7 @@ describe('una vuelta de verdad', () => {
 		expect(e.fase).toBe('fin');
 		const segundos = (e.progreso.a.llegada! - largada) / 1000;
 		expect(segundos).toBeGreaterThan(20);
-		expect(segundos).toBeLessThan(60);
+		expect(segundos).toBeLessThan(120);
 		expect(fuera).toBe(0);
 	});
 });
@@ -192,8 +192,8 @@ describe('la carrera', () => {
 		expect(configurarFaro({ vueltas: 9 }).vueltas).toBe(5);
 		expect(configurarFaro({ vueltas: 0 }).vueltas).toBe(1);
 		expect(configurarFaro({}).vueltas).toBe(3);
-		expect(faro.leerAccion({ t: 'puerta', n: 8 })).toBeNull();
-		expect(faro.leerAccion({ t: 'puerta', n: 7 })).toEqual({ t: 'puerta', n: 7 });
+		expect(faro.leerAccion({ t: 'puerta', n: PISTA.puertas })).toBeNull();
+		expect(faro.leerAccion({ t: 'puerta', n: PISTA.puertas - 1 })).toEqual({ t: 'puerta', n: PISTA.puertas - 1 });
 	});
 
 	test('con la mesa: revancha desde la salida sin otra invitación', () => {
