@@ -12,7 +12,8 @@
 	const TEMA_JUEGO: Record<Categoria, 'construccion' | 'aventura' | 'carreras'> = {
 		construccion: 'construccion',
 		estrategia: 'aventura',
-		carreras: 'carreras'
+		carreras: 'carreras',
+		aventura: 'aventura'
 	};
 
 	let texto = $state('');
@@ -77,7 +78,7 @@
 								<div class="titulos">
 									<h3>{j.nombre}</h3>
 									<p class="descripcion">{j.descripcion}</p>
-									<span class="etiqueta">{CATEGORIAS[j.categoria]} · {jugadoresDe(j)} jugadores</span>
+									<span class="etiqueta">{CATEGORIAS[j.categoria]} · {jugadoresDe(j)} {j.jugadores.max === 1 ? 'jugador' : 'jugadores'}</span>
 									<span class="modos">{modosDe(j)}</span>
 								</div>
 								<a class="boton primario chico" href={pagina('/partida', { j: j.id })} aria-label="Jugar {j.nombre}">
