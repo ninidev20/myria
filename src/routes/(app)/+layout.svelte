@@ -10,7 +10,8 @@
 		{ ruta: '/explorar', texto: 'Explorar' },
 		{ ruta: '/mods', texto: 'Mods' },
 		{ ruta: '/mundos', texto: 'Mis mundos' },
-		{ ruta: '/galeria', texto: 'Galería' }
+		{ ruta: '/galeria', texto: 'Galería' },
+		{ ruta: '/armario', texto: 'Armario' }
 	];
 
 	// Se compara con la ruta (sin base), así funciona en la raíz y bajo /myria.
@@ -212,6 +213,9 @@
 		nav ul {
 			justify-content: space-between;
 			gap: 0;
+			/* Cinco secciones: si una pantalla muy angosta no las cabe, se deslizan en vez de cortarse. */
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
 		nav a {
@@ -222,6 +226,13 @@
 		nav a[aria-current='page']::after {
 			left: 0.3rem;
 			right: 0.3rem;
+		}
+	}
+
+	@media (max-width: 400px) {
+		nav a {
+			padding-inline: 0.2rem;
+			font-size: 0.9rem;
 		}
 	}
 </style>

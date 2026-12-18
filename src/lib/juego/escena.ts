@@ -22,6 +22,9 @@ import {
 	type Vec3
 } from '@myria/nucleo';
 import { COLORES_AVATAR, crearAvatar, type Avatar } from './avatar';
+import { atuendoActivo, leerArmario } from './armario';
+import { bajarAtuendo } from './vestuario';
+import { archivo } from '../rutas';
 import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion, type Rumbo } from './camara';
 import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
@@ -380,6 +383,25 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const avatar = crearAvatar();
 	avatar.objeto.visible = false;
 	escena.add(avatar.objeto);
+	// Atuendo del armario local: se baja la primera vez que se ve el avatar (tercera persona), no
+	// antes, así nunca demora el arranque. Si falla o no hay atuendo, quedan los bloques.
+	let vestidoPedido = false;
+	const vestirPropio = () => {
+		if (vestidoPedido) return;
+		vestidoPedido = true;
+		let atuendo = null;
+		try {
+			atuendo = atuendoActivo(leerArmario(globalThis.localStorage));
+		} catch {
+			atuendo = null;
+		}
+		if (!atuendo) return;
+		bajarAtuendo(atuendo, archivo)
+			.then((modelo) => {
+				if (!cerrada) avatar.vestir(modelo);
+			})
+			.catch(() => {});
+	};
 	// Los demás, con su color, y las marcas del piso.
 	const ajenos = new Map<string, Avatar>();
 	const grupoMarcas = new THREE.Group();
@@ -727,6 +749,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				camara.position.set(ojos.x, ojosY, ojos.z);
 			}
 			avatar.objeto.visible = tercera && !arteFaro;
+			if (avatar.objeto.visible) vestirPropio();
 			camara.updateMatrixWorld();
 
 			// Apuntar: en primera con mira fija, desde los ojos (lo de siempre); si no, el rayo de

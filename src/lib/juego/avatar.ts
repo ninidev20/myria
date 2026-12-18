@@ -3,12 +3,18 @@
 // descarga nada. Solo dibuja: la posición la decide la partida.
 import * as THREE from 'three';
 import { JUGADOR, type Vec3 } from '@myria/nucleo';
+import { materialesPropios, soltarModelo } from './vestuario';
 
 export type Avatar = {
 	objeto: THREE.Group;
 	/** Pies en `pos`, mirando hacia `giro` (como la cámara), más bajo si va agachado. */
 	colocar(pos: Vec3, giro: number, agachado: boolean): void;
 	opacidad(o: number): void;
+	/**
+	 * Pone un modelo de atuendo en lugar de los bloques (null vuelve a los bloques). Solo cambia
+	 * lo que se dibuja: el tamaño del jugador y lo que viaja por la red siguen iguales.
+	 */
+	vestir(modelo: THREE.Object3D | null): void;
 	dispose(): void;
 };
 
@@ -18,6 +24,21 @@ export function crearAvatar(color = COLORES_AVATAR[0]): Avatar {
 	const grupo = new THREE.Group();
 	const geometrias: THREE.BufferGeometry[] = [];
 	const materiales: THREE.MeshLambertMaterial[] = [];
+	const bloques = new THREE.Group();
+	grupo.add(bloques);
+	let puesto: { modelo: THREE.Object3D; materiales: THREE.Material[] } | null = null;
+	let opacidadActual = 1;
+	const ponerOpacidad = (lista: THREE.Material[], o: number) => {
+		const transparente = o < 0.999;
+		for (const m of lista) {
+			if (m.transparent !== transparente) {
+				m.transparent = transparente;
+				m.depthWrite = !transparente;
+				m.needsUpdate = true;
+			}
+			m.opacity = o;
+		}
+	};
 	const pieza = (ancho: number, alto: number, fondo: number, y: number, tinte: string, z = 0) => {
 		const g = new THREE.BoxGeometry(ancho, alto, fondo);
 		const m = new THREE.MeshLambertMaterial({ color: tinte });
@@ -25,7 +46,7 @@ export function crearAvatar(color = COLORES_AVATAR[0]): Avatar {
 		materiales.push(m);
 		const malla = new THREE.Mesh(g, m);
 		malla.position.set(0, y, z);
-		grupo.add(malla);
+		bloques.add(malla);
 		return malla;
 	};
 	const alto = JUGADOR.alto;
@@ -43,17 +64,25 @@ export function crearAvatar(color = COLORES_AVATAR[0]): Avatar {
 			grupo.scale.set(1, agachado ? JUGADOR.altoAgachado / JUGADOR.alto : 1, 1);
 		},
 		opacidad(o) {
-			const transparente = o < 0.999;
-			for (const m of materiales) {
-				if (m.transparent !== transparente) {
-					m.transparent = transparente;
-					m.depthWrite = !transparente;
-					m.needsUpdate = true;
-				}
-				m.opacity = o;
+			opacidadActual = o;
+			ponerOpacidad(materiales, o);
+			if (puesto) ponerOpacidad(puesto.materiales, o);
+		},
+		vestir(modelo) {
+			if (puesto) {
+				grupo.remove(puesto.modelo);
+				soltarModelo(puesto.materiales);
+				puesto = null;
 			}
+			if (modelo) {
+				puesto = { modelo, materiales: materialesPropios(modelo) };
+				ponerOpacidad(puesto.materiales, opacidadActual);
+				grupo.add(modelo);
+			}
+			bloques.visible = !puesto;
 		},
 		dispose() {
+			this.vestir(null);
 			for (const g of geometrias) g.dispose();
 			for (const m of materiales) m.dispose();
 		}
