@@ -145,7 +145,8 @@ export function mallaDeSector(
 	sy: number,
 	sz: number,
 	tapadas: ReadonlySet<string> = new Set(),
-	detalle: Detalle = DETALLES.medio
+	detalle: Detalle = DETALLES.medio,
+	oculta?: (x: number, y: number, z: number) => boolean
 ): MallasDeSector {
 	const opaca = new Constructor();
 	const vidrio = new Constructor();
@@ -169,7 +170,7 @@ export function mallaDeSector(
 				const y = oy + ly;
 				const z = oz + lz;
 				const v = terreno.leer(x, y, z);
-				if (v === AIRE) continue;
+				if (v === AIRE || oculta?.(x, y, z)) continue;
 				if (consulta.perfilada(x, y, z)) {
 					mallarCesped(opaca, consulta, x, y, z, detalle);
 					continue;
@@ -178,7 +179,8 @@ export function mallaDeSector(
 				const destino = m.opacidad !== undefined ? vidrio : opaca;
 				for (const c of CARAS) {
 					const [nx, ny, nz] = c.normal;
-					if (!caraVisible(v, terreno.leer(x + nx, y + ny, z + nz))) continue;
+					const adyacente = oculta?.(x + nx, y + ny, z + nz) ? AIRE : terreno.leer(x + nx, y + ny, z + nz);
+					if (!caraVisible(v, adyacente)) continue;
 					const arriba = ny === 1;
 					const cubierta = arriba && tapadas.has(`${x},${y},${z}`);
 					// El pasto y la tierra son orgánicos: sin microbisel. La cerámica y la piedra sí.

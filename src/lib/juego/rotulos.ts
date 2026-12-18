@@ -3,6 +3,7 @@
 // pista. Solo se dibuja lo que se pide; lo que deja de nombrarse se quita. Las texturas de texto,
 // las formas y los materiales se reusan, y una pieza que ya estaba solo se mueve.
 import * as THREE from 'three';
+import { montarKartFaro, type KartFaro } from './arte-faro';
 
 /** Un texto plano sobre el piso, leído desde el lado sur (mirando hacia -z). */
 export type Rotulo = { x: number; y: number; z: number; texto: string; color: string; tam: number };
@@ -23,6 +24,7 @@ export type Pieza = {
 	tenue?: boolean;
 	/** Para reusar la misma pieza entre cuadros (un coche que se mueve). */
 	id?: string;
+	kart?: KartFaro;
 };
 
 export type Rotulos = {
@@ -32,7 +34,8 @@ export type Rotulos = {
 	dispose(): void;
 };
 
-export function crearRotulos(): Rotulos {
+export function crearRotulos(karts?: (skin: KartFaro) => THREE.Group | undefined, reducido = false): Rotulos {
+	const movimiento = new WeakMap<THREE.Group, (p: Pieza) => void>();
 	const objeto = new THREE.Group();
 	const grupoTextos = new THREE.Group();
 	const grupoPiezas = new THREE.Group();
@@ -173,12 +176,17 @@ export function crearRotulos(): Rotulos {
 		piezas(lista) {
 			const vivas = new Map<string, THREE.Group>();
 			lista.forEach((p, i) => {
-				const clave = `${p.tipo}|${p.color}|${p.ancho ?? ''}|${p.tenue ? 1 : 0}|${p.id ?? i}`;
+				const clave = `${p.tipo}|${p.color}|${p.ancho ?? ''}|${p.tenue ? 1 : 0}|${p.id ?? i}|${p.kart ?? ''}`;
 				let g = piezasVivas.get(clave);
 				if (!g) {
 					g = armar(p);
 					grupoPiezas.add(g);
 				}
+				if (p.tipo === 'coche' && p.kart && karts && !movimiento.has(g)) {
+					const m = karts(p.kart);
+					if (m) { g.clear(); g.add(m); movimiento.set(g, montarKartFaro(m, p, reducido)); }
+				}
+				movimiento.get(g)?.(p);
 				g.position.set(p.x, p.y, p.z);
 				g.rotation.y = p.giro ?? 0;
 				vivas.set(clave, g);

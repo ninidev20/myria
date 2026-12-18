@@ -47,6 +47,16 @@ describe('malla de un sector', () => {
 		expect(mallaDeSector(t, 1, 0, 0).opaca.caras).toBe(5);
 	});
 
+	test('el sustituto visual oculta el bloque pero conserva suelo y colisión', () => {
+		const t = new Terreno();
+		t.poner(3, 0, 3, MARFIL);
+		t.poner(3, 1, 3, MARFIL);
+		expect(mallaDeSector(t, 0, 0, 0).opaca.caras).toBe(10);
+		const render = mallaDeSector(t, 0, 0, 0, undefined, undefined, (x,y,z) => x===3 && y===1 && z===3);
+		expect(render.opaca.caras).toBe(6);
+		expect(t.esSolido(3,1,3)).toBe(true);
+	});
+
 	test('la isla entera se dibuja con pocas caras por bloque', () => {
 		const t = new Partida().terreno;
 		let jade = 0;

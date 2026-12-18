@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { skinFaro } from '../../juego/arte-faro';
 	// Vuelta al Faro, en pantalla. Cada quien conduce su coche aquí mismo (sin esperar a la red) y
 	// avisa al anfitrión cuando cruza la puerta que sigue; las vueltas y el orden los decide la mesa.
 	// La pista es nueva en cada partida y no escribe bloques ni toca mundos guardados.
@@ -148,14 +149,14 @@
 			piezas.push({ tipo: 'puerta', x: p.x, y: 1, z: p.z, giro: giroDe(p.tx, p.tz), ancho: PISTA.ancho + 1, color: toca ? '#f4b81c' : n === 0 ? '#fbf6e8' : '#d6e4f0', tenue: !toca, id: `p${n}` });
 		}
 		const color = (id: string) => COLORES_AVATAR[(apodos.get(id)?.color ?? 0) % COLORES_AVATAR.length];
-		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo });
+		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo, kart: skinFaro(s.yo, modo === 'solo', apodos.get(s.yo)?.color ?? 0) });
 		for (const [id, pose] of s.poses())
-			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id });
+			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id, kart: skinFaro(id, false, apodos.get(id)?.color ?? 0) });
 		if (modo === 'solo' && estado && 'rivales' in estado) {
 			const solo = estado as EstadoFaroSolo;
 			for (const r of solo.rivales) {
 				const pose = cocheRivalVisual(r, solo, Date.now() + s.desfase());
-				piezas.push({ tipo: 'coche', x: pose.x, y: 1, z: pose.z, giro: pose.giro, color: color(r.piloto.id), id: r.piloto.id });
+				piezas.push({ tipo: 'coche', x: pose.x, y: 1, z: pose.z, giro: pose.giro, color: color(r.piloto.id), id: r.piloto.id, kart: skinFaro(r.piloto.id, true, 0) });
 			}
 		}
 		e.piezas(piezas);
