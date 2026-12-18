@@ -32,6 +32,8 @@
 		type Vista
 	} from '#lib/juego/preferencias.ts';
 	import { colaDeGuardado } from '#lib/mundos/guardado.ts';
+	import AyudaControles from '#lib/juego/AyudaControles.svelte';
+	import { avisoDeModo } from '#lib/juego/ayuda.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
 	import { conProgreso, plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
 
@@ -77,6 +79,7 @@
 	let agachado = $state(false);
 	let noCabe = $state('');
 	let tactil = $state(false);
+	let ayudaAbierta = $state(false);
 	const gesto = new GestoDerecho();
 	const mirada = new MiradaCapturada();
 
@@ -263,7 +266,7 @@
 	let cruceVisto = false;
 	function mirarUmbral() {
 		if (!partida || !escena || !partida.umbral) return;
-		const i = pausa || mochila ? null : partida.interaccion();
+		const i = pausa || mochila || ayudaAbierta ? null : partida.interaccion();
 		const id = i?.id ?? null;
 		if (id !== enfoque) {
 			enfoque = id;
@@ -303,14 +306,14 @@
 	}
 
 	function apretarAccion() {
-		if (pausa || mochila || performance.now() < calmaHasta) return;
+		if (pausa || mochila || ayudaAbierta || performance.now() < calmaHasta) return;
 		apretado = enfoque;
 	}
 
 	function soltarAccion() {
 		const esperado = apretado;
 		apretado = null;
-		if (!esperado || !partida || pausa || mochila) return;
+		if (!esperado || !partida || pausa || mochila || ayudaAbierta) return;
 		alTocar(partida.interactuar(esperado));
 	}
 
@@ -320,7 +323,7 @@
 	}
 
 	function abrirMochila() {
-		if (estado !== 'jugando' || pausa || mochila) return;
+		if (estado !== 'jugando' || pausa || mochila || ayudaAbierta) return;
 		mochila = true;
 		materiales = false;
 		soltarDedos();
@@ -359,12 +362,14 @@
 
 	function cambiarVista(nueva: Vista) {
 		vista = nueva;
+		avisar(avisoDeModo({ vista: nueva }));
 		escena?.vista(nueva);
 		guardarControles();
 	}
 
 	function cambiarPuntero(nuevo: Puntero) {
 		puntero = nuevo;
+		if (!tactil) avisar(avisoDeModo({ puntero: nuevo }));
 		gesto.cancelar();
 		escena?.apuntar(null);
 		if (nuevo === 'libre' && document.pointerLockElement) {
@@ -382,13 +387,13 @@
 	}
 
 	function poner() {
-		if (!partida || pausa || mochila || performance.now() < calmaHasta) return;
+		if (!partida || pausa || mochila || ayudaAbierta || performance.now() < calmaHasta) return;
 		const r = partida.poner(RANURAS[ranura].id);
 		if (!r.ok && MOTIVOS[r.motivo]) avisar(MOTIVOS[r.motivo]!);
 	}
 
 	function quitarBloque() {
-		if (!partida || pausa || mochila || performance.now() < calmaHasta) return;
+		if (!partida || pausa || mochila || ayudaAbierta || performance.now() < calmaHasta) return;
 		const r = partida.quitar();
 		if (!r.ok && MOTIVOS[r.motivo]) avisar(MOTIVOS[r.motivo]!);
 	}
@@ -437,7 +442,7 @@
 
 	// Teclado y ratón.
 	function alPulsar(e: KeyboardEvent) {
-		if (estado !== 'jugando' || pausa) return;
+		if (estado !== 'jugando' || pausa || ayudaAbierta) return;
 		if (e.target instanceof HTMLInputElement) return;
 		if (mochila) {
 			// Dentro de la mochila, B la cierra; Esc la cierra solo (el diálogo).
@@ -503,7 +508,7 @@
 	}
 
 	function alTocarLienzo(e: PointerEvent) {
-		if (pausa || mochila) return;
+		if (pausa || mochila || ayudaAbierta) return;
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			seguirCursor(e);
 			if (e.button === 0) quitarBloque();
@@ -528,7 +533,7 @@
 
 	function alArrastrarLienzo(e: PointerEvent) {
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
-			if (pausa || mochila) return;
+			if (pausa || mochila || ayudaAbierta) return;
 			const giro = gesto.mover(e.clientX, e.clientY);
 			if (giro) girar(giro.dx, giro.dy, GIRO_RATON);
 			else seguirCursor(e);
@@ -649,6 +654,9 @@
 				<button type="button" class="mochila" aria-label="Mochila (B)" aria-expanded={mochila} onclick={abrirMochila}>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V6a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2M5 9a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM9 13h6" /></svg>
 					{#if conUmbral}<b class="cuenta">{tomadas.length}/3</b>{/if}
+				</button>
+				<button type="button" class="menu" aria-label="Controles" aria-expanded={ayudaAbierta} onclick={() => (soltarDedos(), (ayudaAbierta = true))}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6M12 18h.01" /></svg>
 				</button>
 				<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar}>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
@@ -841,6 +849,20 @@
 	{/if}
 	<button type="button" class="continuar" onclick={cerrarMochila}>Cerrar</button>
 </dialog>
+
+<AyudaControles
+	bind:abierta={ayudaAbierta}
+	listo={estado === 'jugando'}
+	datos={{
+		tactil,
+		acciones: { primario: 'Quitar', secundario: 'Poner' },
+		extra: [
+			{ teclas: 'E', texto: 'Usar' },
+			{ teclas: 'B', texto: 'Mochila' },
+			{ teclas: '1–6', texto: 'Elegir material' }
+		]
+	}}
+/>
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
 	<h1 id="pausa-titulo">En pausa</h1>

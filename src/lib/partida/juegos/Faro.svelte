@@ -207,6 +207,19 @@
 	{mando}
 	ayuda="W o ↑ · Acelerar / S o ↓ · Frenar y reversa / A D · Girar / R · Volver a la pista"
 	vistaFija
+	mover={{
+		pc: [
+			{ teclas: 'W o ↑', texto: 'Acelerar' },
+			{ teclas: 'S o ↓', texto: 'Frenar y reversa' },
+			{ teclas: 'A y D', texto: 'Girar' },
+			{ teclas: 'R', texto: 'Volver a la pista' }
+		],
+		tactil: [
+			{ teclas: 'Palanca adelante', texto: 'Acelerar' },
+			{ teclas: 'Palanca de lado', texto: 'Girar' },
+			{ teclas: 'Volver a la pista', texto: 'Si te sales del asfalto' }
+		]
+	}}
 	quieto={espera}
 >
 	{#snippet botones()}
