@@ -72,6 +72,7 @@
 	// --- La mesa manda: los bloques de la ronda se copian a la arena tal como llegan. ---
 	let puestos = new Map<string, number>();
 	let rondaVista = 0;
+	let turnoVisto = '';
 
 	function sincronizar() {
 		const nuevos = new Map(Object.entries(estado?.bloques ?? {}));
@@ -97,6 +98,19 @@
 				partida.jugador.pos = { x: f.x, y: f.y, z: f.z };
 				partida.jugador.vel = { x: 0, y: 0, z: 0 };
 				partida.mirar(f.giro, -0.3);
+			}
+		}
+
+		// En la visita, cada turno lleva a todos frente a la obra que toca, mirándola.
+		if (estado?.fase === 'visita' && mesa) {
+			const clave = `${mesa.ronda}-${estado.turno}`;
+			const dueno = estado.jugadores[estado.turno];
+			if (clave !== turnoVisto && dueno) {
+				turnoVisto = clave;
+				const f = frenteDeParcela(estado.parcelas[dueno.id]);
+				partida.jugador.pos = { x: f.x, y: f.y, z: f.z };
+				partida.jugador.vel = { x: 0, y: 0, z: 0 };
+				partida.mirar(f.giro, -0.35);
 			}
 		}
 		marcar();
@@ -156,7 +170,19 @@
 			ranura = Number(e.key) - 1;
 			return true;
 		}
+		if ((e.key === 'l' || e.key === 'L') && !e.repeat && estado?.fase === 'juego' && juego) {
+			cambiarListo();
+			return true;
+		}
 		return false;
+	}
+
+	const estoyListo = $derived(!!estado?.listos?.[sesion.yo]);
+	const cuantosListos = $derived(estado ? estado.jugadores.filter((j) => estado.listos?.[j.id] && !estado.fuera?.[j.id]).length : 0);
+	const cuantosActivos = $derived(estado ? estado.jugadores.filter((j) => !estado.fuera?.[j.id]).length : 0);
+
+	function cambiarListo() {
+		sesion.accion({ t: 'listo', si: !estoyListo });
 	}
 
 	function votar(por: string) {
@@ -180,6 +206,10 @@
 	primario={quitar}
 	secundario={poner}
 	{alTecla}
+	extra={[
+		{ teclas: '1–6', texto: 'Elegir material' },
+		{ teclas: 'L', texto: 'Listo (y otra vez para seguir)' }
+	]}
 	alEscena={(e) => ((escena = e), marcar())}
 	{alCuadro}
 	quieto={espera}
@@ -200,6 +230,9 @@
 				onclick={() => (ranura = (ranura + 1) % RANURAS.length)}
 			>
 				<i></i>
+			</button>
+			<button type="button" class="grande listo" class:marcado={estoyListo} aria-pressed={estoyListo} onclick={cambiarListo}>
+				{estoyListo ? 'Listo ✓' : 'Listo'}
 			</button>
 		{/if}
 	{/snippet}
@@ -239,7 +272,8 @@
 						<dl class="datos">
 							<div><dt>Tema</dt><dd>{config.tema || 'Sorpresa: sale al empezar'}</dd></div>
 							<div><dt>Tiempo</dt><dd>{reloj2(config.duracion)} min</dd></div>
-							<div><dt>Jugadores</dt><dd>hasta {mesa?.max ?? 4}, cada quien en su parcela</dd></div>
+							<div><dt>Jugadores</dt><dd>hasta {mesa?.max ?? 4}, cada quien en su parcela de 12 × 12 × 12</dd></div>
+							<div><dt>Sorpresa</dt><dd>nadie ve las otras obras hasta la visita</dd></div>
 						</dl>
 					{/snippet}
 				</Espera>
@@ -260,10 +294,32 @@
 					<span>{estado.tema}</span>
 					<strong>{reloj2(quedan)}</strong>
 				</div>
+				{#if juego}
+					<div class="estado-listo" aria-live="polite">
+						<button type="button" class="boton-listo solo-pc" class:marcado={estoyListo} aria-pressed={estoyListo} onclick={cambiarListo}>
+							{estoyListo ? 'Listo ✓ · L para seguir' : 'Marcar Listo · L'}
+						</button>
+						<p>
+							{#if estoyListo}
+								Puedes seguir construyendo hasta el cierre. {cuantosListos} de {cuantosActivos} listos.
+							{:else if cuantosActivos > 1}
+								{cuantosListos} de {cuantosActivos} listos. Las otras obras se ven al final.
+							{:else}
+								Cuando termines, marca Listo para revisar tu obra.
+							{/if}
+						</p>
+					</div>
+				{/if}
 			{:else if estado.fase === 'visita'}
+				{@const dueno = estado.jugadores[estado.turno]}
+				<div class="cinta reloj" role="timer" aria-label="Obra de {dueno?.apodo}. Quedan {quedan} segundos">
+					<span><i class="punto" style="background: {color(dueno?.id ?? '')}" aria-hidden="true"></i>Obra de {dueno?.id === sesion.yo ? 'ti' : dueno?.apodo} · {estado.turno + 1} de {estado.jugadores.length}</span>
+					<strong>{reloj2(quedan)}</strong>
+				</div>
+			{:else if estado.fase === 'voto'}
 				<section class="panel lateral" aria-labelledby="visita-titulo">
-					<h2 id="visita-titulo">¡Tiempo! Visita las obras</h2>
-					<p class="nota">Camina hasta cada parcela. Quedan {reloj2(quedan)} para votar.</p>
+					<h2 id="visita-titulo">¡A votar!</h2>
+					<p class="nota">Elige tu obra favorita (no la tuya). Quedan {reloj2(quedan)}.</p>
 					{#if juego}
 						{#if votado}
 							<p>Votaste por la obra de {nombre(votado)}.</p>
@@ -318,6 +374,54 @@
 </Explorador>
 
 <style>
+	.estado-listo {
+		position: absolute;
+		top: calc(max(13px, env(safe-area-inset-top)) + 140px);
+		left: 50%;
+		transform: translateX(-50%);
+		display: grid;
+		justify-items: center;
+		gap: 6px;
+		max-width: calc(100% - 28px);
+		text-align: center;
+	}
+
+	.estado-listo p {
+		margin: 0;
+		padding: 4px 10px;
+		border-radius: 8px;
+		background: #0b1422d9;
+		font-size: 13px;
+	}
+
+	.boton-listo {
+		min-height: 44px;
+		padding: 0 18px;
+		border-radius: 12px;
+		font-weight: 700;
+	}
+
+	.marcado {
+		background: #2f8f5b;
+		border-color: #bff0d2;
+		color: #fff;
+	}
+
+	.listo.listo {
+		grid-column: span 2;
+		min-height: 56px;
+		font-size: 17px;
+		font-weight: 700;
+	}
+
+	.punto {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		margin-right: 6px;
+		border-radius: 50%;
+	}
+
 	.aviso {
 		position: absolute;
 		top: calc(max(13px, env(safe-area-inset-top)) + 104px);

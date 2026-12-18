@@ -84,12 +84,21 @@ export class Mesa<C, E, A, V> {
 		return 'ok';
 	}
 
-	salir(id: IdJugador): void {
+	salir(id: IdJugador, ahora = Date.now()): void {
 		if (id === this.anfitrion) return;
 		const antes = this.jugadores.length;
 		this.jugadores = this.jugadores.filter((j) => j.id !== id);
 		this.ultimas.delete(id);
 		if (this.jugadores.length !== antes) this.cambio++;
+		if (this.fase === 'ronda' && this.estado && this.enRonda.includes(id) && this.reglas.salio) {
+			this.estado = this.reglas.salio(this.estado, id, ahora);
+			this.cambio++;
+		}
+	}
+
+	/** Si las poses ajenas deben llegar ahora (en Construye, durante la construcción, no). */
+	posesVisibles(): boolean {
+		return this.fase !== 'ronda' || !this.estado || this.reglas.posesVisibles?.(this.estado) !== false;
 	}
 
 	marcarListo(id: IdJugador, listo: boolean): void {

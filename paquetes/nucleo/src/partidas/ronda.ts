@@ -25,6 +25,10 @@ export type Reglas<C, E, A, V> = {
 	/** Lo que ve un jugador (o un espectador): nunca los secretos, como las minas. */
 	vista(estado: E, para: IdJugador, ahora: number): V;
 	terminada(estado: E): boolean;
+	/** Alguien de la ronda se desconectó (opcional): el juego decide qué hacer con su lugar. */
+	salio?(estado: E, quien: IdJugador, ahora: number): E;
+	/** Si cada quien ve a los demás (opcional; por defecto sí). Falso = a nadie le llegan las poses ajenas. */
+	posesVisibles?(estado: E): boolean;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
