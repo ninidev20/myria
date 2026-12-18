@@ -19,6 +19,8 @@
 		type Puntero,
 		type Vista
 	} from '#lib/juego/preferencias.ts';
+	import AyudaControles from '#lib/juego/AyudaControles.svelte';
+	import { avisoDeModo, type LineaAyuda } from '#lib/juego/ayuda.ts';
 
 	type Props = {
 		partida: Partida;
@@ -45,13 +47,17 @@
 		ayuda?: string;
 		/** La cámara la pone el juego (p. ej. detrás del coche): sin V ni opción de vista. */
 		vistaFija?: boolean;
+		/** Para la ayuda grande: cómo se mueve en este juego si no se camina (PC y celular). */
+		mover?: { pc: LineaAyuda[]; tactil: LineaAyuda[] };
+		/** Teclas propias del juego para la ayuda grande. */
+		extra?: LineaAyuda[];
 		hud?: Snippet;
 		botones?: Snippet;
 		barra?: Snippet;
 		menu?: Snippet;
 	};
 
-	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, vistaFija = false, hud, botones, barra, menu }: Props = $props();
+	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, vistaFija = false, mover: moverAyuda, extra, hud, botones, barra, menu }: Props = $props();
 
 	let lienzo = $state<HTMLCanvasElement>();
 	let dialogoPausa = $state<HTMLDialogElement>();
@@ -68,6 +74,9 @@
 	/** Firefox en Linux gira mal con la mira fija: se avisa en la pausa. */
 	let miraFijaFalla = $state(false);
 	let agacharTactil = $state(false);
+	let ayudaAbierta = $state(false);
+	let avisoModo = $state('');
+	let relojAviso: ReturnType<typeof setTimeout> | undefined;
 	let agachado = $state(false);
 	let tactil = $state(false);
 	const gesto = new GestoDerecho();
@@ -78,7 +87,7 @@
 	let palanca: Palanca = { x: 0, y: 0 };
 	let saltoTactil = false;
 
-	const detenido = () => pausa || quieto;
+	const detenido = () => pausa || quieto || ayudaAbierta;
 
 	onMount(() => {
 		const guardada = Number(localStorage.getItem('myria.sensibilidad'));
@@ -179,14 +188,27 @@
 		guardarPreferencias(localStorage, { v: 1, vista, puntero });
 	}
 
+	function avisarModo(texto: string) {
+		avisoModo = texto;
+		clearTimeout(relojAviso);
+		relojAviso = setTimeout(() => (avisoModo = ''), 2600);
+	}
+
+	function abrirAyuda() {
+		soltarDedos();
+		ayudaAbierta = true;
+	}
+
 	function cambiarVista(nueva: Vista) {
 		vista = nueva;
+		avisarModo(avisoDeModo({ vista: nueva }));
 		escena?.vista(nueva);
 		guardarControles();
 	}
 
 	function cambiarPuntero(nuevo: Puntero) {
 		puntero = nuevo;
+		if (!tactil) avisarModo(avisoDeModo({ puntero: nuevo }));
 		gesto.cancelar();
 		escena?.apuntar(null);
 		if (nuevo === 'libre' && document.pointerLockElement) {
@@ -239,7 +261,7 @@
 	}
 
 	function alPulsar(e: KeyboardEvent) {
-		if (estado !== 'jugando' || pausa) return;
+		if (estado !== 'jugando' || pausa || ayudaAbierta) return;
 		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 		if (e.key === 'Escape') {
 			if (quieto) return;
@@ -392,12 +414,18 @@
 				<strong>{titulo}</strong>
 				<small>{estado === 'cargando' ? 'CARGANDO…' : etiqueta}</small>
 			</div>
+			<div class="botones-cabecera">
+			<button type="button" class="menu controles" aria-label="Controles" aria-expanded={ayudaAbierta} onclick={abrirAyuda} disabled={quieto}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6M12 18h.01" /></svg>
+			</button>
 			<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar} disabled={quieto}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
 			</button>
+			</div>
 		</header>
 
 		{#if agachado && !quieto}<p class="estado-agachado" role="status">Agachado</p>{/if}
+		<p class="aviso-modo" role="status">{avisoModo}</p>
 
 		{#if !quieto}
 			<span class="mira" aria-hidden="true">
@@ -459,6 +487,12 @@
 		{@render hud?.()}
 	{/if}
 </main>
+
+<AyudaControles
+	bind:abierta={ayudaAbierta}
+	listo={estado === 'jugando' && !quieto}
+	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra }}
+/>
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
 	<h1 id="pausa-titulo">En pausa</h1>
@@ -587,6 +621,11 @@
 		pointer-events: none;
 	}
 
+	.botones-cabecera {
+		display: flex;
+		gap: 8px;
+	}
+
 	header > * {
 		pointer-events: auto;
 	}
@@ -663,6 +702,25 @@
 		background: #e9b23c;
 		color: #0b1422;
 		border-color: #fff3c4;
+	}
+
+	.aviso-modo {
+		position: absolute;
+		top: calc(max(13px, env(safe-area-inset-top)) + 58px);
+		left: 50%;
+		transform: translateX(-50%);
+		margin: 0;
+		max-width: calc(100% - 28px);
+		padding: 6px 12px;
+		border-radius: 10px;
+		background: #0b1422eb;
+		font-size: 14px;
+		text-align: center;
+		pointer-events: none;
+	}
+
+	.aviso-modo:empty {
+		display: none;
 	}
 
 	.pista {
