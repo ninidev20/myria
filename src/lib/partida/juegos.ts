@@ -4,12 +4,13 @@ import { huellaDeTexto, NIVELES_BUSCAMINAS, type CualquierReglas } from '@myria/
 import type { Component } from 'svelte';
 import type { Sesion } from './sesion';
 
-export type Categoria = 'construccion' | 'estrategia' | 'carreras';
+export type Categoria = 'construccion' | 'estrategia' | 'carreras' | 'aventura';
 
 export const CATEGORIAS: Record<Categoria, string> = {
 	construccion: 'Creatividad',
 	estrategia: 'Estrategia',
-	carreras: 'Carreras'
+	carreras: 'Carreras',
+	aventura: 'Aventura'
 };
 
 /** Qué tan probado está cada camino. Se dice la verdad: lo no verificado no sale como listo. */
@@ -89,6 +90,16 @@ export const JUEGOS: FichaJuego[] = [
 		solo: 'listo',
 		enlace: 'en-prueba',
 		cargar: () => import('./juegos/faro').then((m) => m.modulo)
+	},
+	{
+		id: 'castillo',
+		nombre: 'Castillo de la Última Campana',
+		descripcion: 'Una sala, tres oleadas de duendes y el Guardián del Andén. Tajo, esquiva y parada: cada golpe se anuncia en el piso.',
+		categoria: 'aventura',
+		jugadores: { min: 1, max: 1 },
+		solo: 'en-prueba',
+		enlace: 'pronto',
+		cargar: () => import('./juegos/castillo').then((m) => m.modulo)
 	}
 ];
 

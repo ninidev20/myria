@@ -261,12 +261,12 @@
 				{/if}
 				<div class="fila">
 					<button type="button" class="principal" onclick={() => jugarSolo()}>Jugar solo</button>
-					<button type="button" onclick={invitar}>Invitar por enlace</button>
+					{#if ficha.enlace !== 'pronto'}<button type="button" onclick={invitar}>Invitar por enlace</button>{/if}
 				</div>
 				{#if ficha.tutorial}
 					<button type="button" class="tutorial" onclick={() => jugarSolo(true)}>¿Primera vez? Aprende a jugar</button>
 				{/if}
-				{#if ficha.enlace !== 'listo'}
+				{#if ficha.enlace === 'en-prueba'}
 					<p class="nota">Jugar por enlace todavía está en prueba: puede que no conecte en todas las redes.</p>
 				{/if}
 				{#if variante}<a class="volver" href={pagina('/mundos')}>Volver a Mis mundos</a>{:else}<a class="volver" href={pagina('/explorar')}>Volver a Explorar</a>{/if}

@@ -5,3 +5,4 @@ export * from './ronda';
 export * from './buscaminas';
 export * from './faro';
 export * from './tutorial-buscaminas';
+export * from './castillo';
