@@ -464,6 +464,11 @@
 			else cambiarPuntero(otroPuntero(puntero));
 			return;
 		}
+		// H: el avatar saluda (se ve en tercera persona).
+		if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			if (!e.repeat) escena?.saludar();
+			return;
+		}
 		if (/^[1-6]$/.test(e.key)) {
 			ranura = Number(e.key) - 1;
 			return;
@@ -869,6 +874,9 @@
 	<p>{nombre}</p>
 	<!-- svelte-ignore a11y_autofocus -->
 	<button type="button" class="continuar" autofocus onclick={continuar}>Continuar</button>
+	{#if vista === 'tercera'}
+		<button type="button" class="volver" onclick={() => (continuar(), escena?.saludar())}>Saludar (H)</button>
+	{/if}
 	<div class="opciones">
 		<label>
 			Sensibilidad de la mirada

@@ -16,10 +16,15 @@
 		type Atuendo,
 		type Prenda
 	} from '#lib/juego/armario.ts';
+	import { LISTA_RECAMBIOS, OPCIONES_ORIGINALES, otroRecambio, RECAMBIOS, type OpcionesV2, type Recambio } from '#lib/juego/recambios-v2.ts';
 	import type { VistaArmario } from '#lib/juego/vista-armario.ts';
 
-	let armario = $state<Armario>({ v: 1, atuendos: [], activo: null });
-	let elegido = $state('');
+	/** El avatar v2 no es un atuendo guardado: se elige con este id en la lista. */
+	const V2 = 'avatar-v2';
+
+	let armario = $state<Armario>({ v: 1, atuendos: [], activo: null, v2: { ...OPCIONES_ORIGINALES } });
+	let elegido = $state(V2);
+	let borradorV2 = $state<OpcionesV2>({ ...OPCIONES_ORIGINALES });
 	let borrador = $state<Atuendo>(correcaminos());
 	let listo = $state(false);
 	let mensaje = $state('');
@@ -28,10 +33,19 @@
 	let lienzo = $state<HTMLCanvasElement>();
 	let vista: VistaArmario | undefined;
 
+	const enV2 = $derived(elegido === V2);
 	const guardado = $derived(armario.atuendos.find((a) => a.id === elegido));
 	const cambios = $derived(!guardado || JSON.stringify(guardado) !== JSON.stringify(borrador));
 	const puesto = $derived(armario.activo === elegido && !!guardado);
+	const cambiosV2 = $derived(LISTA_RECAMBIOS.some((r) => borradorV2[r] !== armario.v2[r]));
+	const puestoV2 = $derived(armario.activo === null);
 	const almacen = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
+
+	function elegirV2() {
+		elegido = V2;
+		borradorV2 = { ...armario.v2 };
+		mensaje = '';
+	}
 
 	function elegir(a: Atuendo) {
 		elegido = a.id;
@@ -61,7 +75,10 @@
 
 	const guardar = () => escribir(conBorrador(), 'Atuendo guardado.');
 	const ponerme = () => escribir({ ...conBorrador(), activo: borrador.id }, `Te pusiste «${borrador.nombre}».`);
-	const quitarme = () => escribir({ ...armario, activo: null }, 'Vuelves al avatar de bloques.');
+	const quitarme = () => escribir({ ...armario, activo: null }, 'Vuelves al avatar v2.');
+	const guardarV2 = () => escribir({ ...armario, v2: { ...$state.snapshot(borradorV2) } }, 'Avatar v2 guardado.');
+	const ponermeV2 = () => escribir({ ...armario, activo: null, v2: { ...$state.snapshot(borradorV2) } }, 'Te pusiste el avatar v2.');
+	const cambiarRecambio = (r: Recambio, paso: 1 | -1) => (borradorV2[r] = otroRecambio(r, borradorV2[r], paso));
 
 	function nuevo() {
 		if (armario.atuendos.length >= MAX_ATUENDOS) return;
@@ -78,7 +95,7 @@
 		if (!guardado) return;
 		const atuendos = armario.atuendos.filter((a) => a.id !== elegido);
 		if (atuendos.length === 0) atuendos.push(correcaminos(crypto.randomUUID()));
-		escribir({ v: 1, atuendos, activo: armario.activo === elegido ? null : armario.activo }, `Borraste «${guardado.nombre}».`);
+		escribir({ ...armario, atuendos, activo: armario.activo === elegido ? null : armario.activo }, `Borraste «${guardado.nombre}».`);
 		elegir(atuendos[0]);
 	}
 
@@ -87,7 +104,9 @@
 	onMount(() => {
 		const leido = leerArmario(almacen());
 		armario = leido;
-		elegir(leido.atuendos.find((a) => a.id === leido.activo) ?? leido.atuendos[0] ?? correcaminos());
+		const activo = leido.atuendos.find((a) => a.id === leido.activo);
+		if (activo) elegir(activo);
+		else elegirV2();
 		listo = true;
 
 		let cerrada = false;
@@ -96,7 +115,7 @@
 			.then(({ crearVistaArmario }) => {
 				if (cerrada || !lienzo) return;
 				vista = crearVistaArmario(lienzo, archivo, reducido);
-				return vista.mostrar($state.snapshot(borrador));
+				return enV2 ? vista.mostrarV2($state.snapshot(borradorV2)) : vista.mostrar($state.snapshot(borrador));
 			})
 			.catch(() => (sinVista = 'Este navegador no pudo mostrar la vista 3D. Igual puedes armar y guardar tus atuendos.'))
 			.finally(() => (cargandoVista = false));
@@ -108,11 +127,12 @@
 
 	// La vista sigue al borrador; si bajar una pieza falla, se avisa sin perder lo elegido.
 	$effect(() => {
+		const v2 = enV2;
 		const a = $state.snapshot(borrador);
+		const o = $state.snapshot(borradorV2);
 		if (!vista) return;
 		cargandoVista = true;
-		vista
-			.mostrar(a)
+		(v2 ? vista.mostrarV2(o) : vista.mostrar(a))
 			.then(() => (sinVista = ''))
 			.catch(() => (sinVista = 'No se pudo bajar una de las piezas. Revisa tu conexión e inténtalo otra vez.'))
 			.finally(() => (cargandoVista = false));
@@ -126,16 +146,16 @@
 <div class="contenedor pagina">
 	<h1>Armario</h1>
 	<p class="nota">
-		Arma un atuendo y póntelo. Se guarda solo en este equipo y no cambia tu tamaño en el juego. Lo ves en tercera
-		persona en la Isla Umbral, Construye y Buscaminas. Por ahora es una pose fija, sin animación, y en las salas los
-		demás te siguen viendo con el avatar de bloques.
+		Tu personaje es el avatar v2: respira, camina y saluda (tecla H). Cámbiale el pelo o la chaqueta, o ponte un atuendo
+		clásico en su lugar. Se guarda solo en este equipo y no cambia tu tamaño en el juego. Lo ves en tercera persona (tecla
+		V). En las salas los demás te ven con el avatar v2 y la chaqueta de tu color, sin tus cambios del armario.
 	</p>
 
 	{#if listo}
 		<ul class="filtros" aria-label="Tus atuendos">
 			<li>
-				<button type="button" class="filtro" aria-pressed={armario.activo === null} onclick={quitarme}>
-					Avatar de bloques
+				<button type="button" class="filtro" aria-pressed={enV2} onclick={elegirV2}>
+					Avatar v2{puestoV2 ? ' · puesto' : ''}
 				</button>
 			</li>
 			{#each armario.atuendos as a (a.id)}
@@ -150,11 +170,36 @@
 
 	<div class="taller">
 		<div class="vitrina">
-			<canvas bind:this={lienzo} aria-label="Vista del atuendo «{borrador.nombre}»"></canvas>
+			<canvas bind:this={lienzo} aria-label={enV2 ? 'Vista del avatar v2' : `Vista del atuendo «${borrador.nombre}»`}></canvas>
 			{#if cargandoVista}<span class="ejemplo esquina">Cargando piezas…</span>{/if}
+			{#if enV2 && !cargandoVista && !sinVista}
+				<button type="button" class="boton chico saludar" onclick={() => vista?.saludar()}>Saludar</button>
+			{/if}
 			{#if sinVista}<p class="aviso-vista">{sinVista}</p>{/if}
 		</div>
 
+		{#if enV2}
+			<form class="editor" onsubmit={(e) => (e.preventDefault(), guardarV2())}>
+				<ul class="prendas">
+					{#each LISTA_RECAMBIOS as r (r)}
+						<li>
+							<span class="titulo">{RECAMBIOS[r].titulo}</span>
+							<button type="button" class="boton chico flecha" aria-label="{RECAMBIOS[r].titulo} anterior" onclick={() => cambiarRecambio(r, -1)}>◀</button>
+							<output aria-live="polite">{RECAMBIOS[r].opciones[borradorV2[r]].nombre}</output>
+							<button type="button" class="boton chico flecha" aria-label="{RECAMBIOS[r].titulo} siguiente" onclick={() => cambiarRecambio(r, 1)}>▶</button>
+						</li>
+					{/each}
+				</ul>
+				<div class="acciones">
+					{#if !puestoV2}
+						<button type="button" class="boton primario" onclick={ponermeV2}>Ponérmelo</button>
+					{/if}
+					<button class="boton" class:primario={puestoV2} disabled={!cambiosV2}>Guardar</button>
+				</div>
+				<p class="nota" role="status">{mensaje}</p>
+				<p class="nota">La melena y la chaqueta larga son recambios de prueba para comprobar el cambio de piezas; el arte final lo prepara Arais.</p>
+			</form>
+		{:else}
 		<form class="editor" onsubmit={(e) => (e.preventDefault(), guardar())}>
 			<label class="campo">
 				Nombre
@@ -194,6 +239,7 @@
 			<p class="nota" role="status">{mensaje}</p>
 			<p class="nota">Hasta {MAX_ATUENDOS} atuendos. La capa y el pelo largo pueden atravesar la ropa en algunas combinaciones.</p>
 		</form>
+		{/if}
 	</div>
 </div>
 
@@ -233,6 +279,12 @@
 		position: absolute;
 		top: 0.75rem;
 		left: 0.75rem;
+	}
+	.saludar {
+		position: absolute;
+		right: 0.75rem;
+		bottom: 0.75rem;
+		min-height: 44px;
 	}
 	.aviso-vista {
 		position: absolute;

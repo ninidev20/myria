@@ -74,6 +74,8 @@ export type Escena = {
 	rotulos(lista: readonly Rotulo[]): void;
 	/** Banderas y minas paradas en el piso. */
 	piezas(lista: readonly Pieza[]): void;
+	/** El avatar propio saluda (se ve en tercera persona; no viaja por la red). */
+	saludar(): void;
 	destruir(): void;
 };
 
@@ -380,21 +382,25 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	let previaActual: Previa | null = null;
 
 	// Avatar propio (solo en tercera persona) y estado de la cámara.
-	const avatar = crearAvatar();
+	const avatar = crearAvatar({ url: archivo });
 	avatar.objeto.visible = false;
 	escena.add(avatar.objeto);
-	// Atuendo del armario local: se baja la primera vez que se ve el avatar (tercera persona), no
-	// antes, así nunca demora el arranque. Si falla o no hay atuendo, quedan los bloques.
+	// Lo que dice el armario local: se lee y se baja la primera vez que se ve el avatar (tercera
+	// persona), no antes, así nunca demora el arranque. Por defecto es el avatar v2 con los recambios
+	// elegidos; si el jugador se puso un atuendo clásico, ese. Si algo falla, quedan los bloques.
 	let vestidoPedido = false;
 	const vestirPropio = () => {
 		if (vestidoPedido) return;
 		vestidoPedido = true;
-		let atuendo = null;
+		let armario = null;
 		try {
-			atuendo = atuendoActivo(leerArmario(globalThis.localStorage));
+			armario = leerArmario(globalThis.localStorage);
 		} catch {
-			atuendo = null;
+			armario = null;
 		}
+		if (!armario) return;
+		avatar.recambios(armario.v2);
+		const atuendo = atuendoActivo(armario);
 		if (!atuendo) return;
 		bajarAtuendo(atuendo, archivo)
 			.then((modelo) => {
@@ -675,7 +681,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				vivos.add(o.id);
 				let a = ajenos.get(o.id);
 				if (!a) {
-					a = crearAvatar(COLORES_AVATAR[o.color % COLORES_AVATAR.length]);
+					a = crearAvatar({ color: COLORES_AVATAR[o.color % COLORES_AVATAR.length], url: archivo });
 					ajenos.set(o.id, a);
 					escena.add(a.objeto);
 				}
@@ -717,6 +723,9 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		piezas(lista) {
 			tablero.piezas(lista);
 		},
+		saludar() {
+			avatar.saludar();
+		},
 		actualizar(lista) {
 			if (lista.length) umbral?.refrescar();
 			for (const clave of lista) {
@@ -749,7 +758,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				camara.position.set(ojos.x, ojosY, ojos.z);
 			}
 			avatar.objeto.visible = tercera && !arteFaro;
-			if (avatar.objeto.visible) vestirPropio();
+			if (avatar.objeto.visible) {
+				vestirPropio();
+				const { vel, enSuelo } = partida.jugador;
+				avatar.animar(dt, { velocidad: Math.hypot(vel.x, vel.z), enAire: !enSuelo });
+			}
+			for (const a of ajenos.values()) a.animar(dt);
 			camara.updateMatrixWorld();
 
 			// Apuntar: en primera con mira fija, desde los ojos (lo de siempre); si no, el rayo de

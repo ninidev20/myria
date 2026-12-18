@@ -50,6 +50,7 @@ export function lineasAyuda(d: DatosAyuda): LineaAyuda[] {
 		l.push({ teclas: 'V', texto: 'Primera o tercera persona' });
 		l.push({ teclas: 'C', texto: 'Mira fija o cursor libre' });
 		l.push({ teclas: 'Cursor libre + clic derecho', texto: 'Mantén y arrastra para girar la cámara' });
+		l.push({ teclas: 'H', texto: 'Saludar (se ve en tercera persona)' });
 	}
 	l.push(...(d.extra ?? []));
 	l.push({ teclas: 'Esc', texto: 'Pausa y ajustes' });

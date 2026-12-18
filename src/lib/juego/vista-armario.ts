@@ -1,13 +1,19 @@
-// Vista del armario: el atuendo girando sobre un disco, con luz suave. Se crea solo al abrir la
-// página del armario (three se importa ahí mismo) y dibuja únicamente cuando algo cambió o gira.
+// Vista del armario: el avatar v2 (respirando, con sus recambios) o un atuendo clásico, girando
+// sobre un disco con luz suave. Se crea solo al abrir la página del armario (three se importa ahí
+// mismo). Con movimiento reducido no gira ni respira: dibuja solo cuando algo cambia.
 import * as THREE from 'three';
 import { JUGADOR } from '@myria/nucleo';
 import type { Atuendo } from './armario';
 import { bajarAtuendo, materialesPropios, soltarModelo, type Url } from './vestuario';
+import { ARCHIVO_FIGURA, bajarArchivoV2, crearFiguraV2, LISTA_RECAMBIOS, RECAMBIOS, SLOTS_DE, type FiguraV2, type OpcionesV2 } from './figura-v2';
 
 export type VistaArmario = {
 	/** Muestra un atuendo; si llega otro antes de que termine de bajar, gana el último. */
 	mostrar(a: Atuendo): Promise<void>;
+	/** Muestra el avatar v2 con esos recambios (lo mismo: gana el último pedido). */
+	mostrarV2(o: OpcionesV2): Promise<void>;
+	/** El avatar v2 saluda (si es lo que se ve). */
+	saludar(): void;
 	dispose(): void;
 };
 
@@ -37,6 +43,7 @@ export function crearVistaArmario(lienzo: HTMLCanvasElement, url: Url, reducido:
 	const giro = new THREE.Group();
 	escena.add(giro);
 	let puesto: { modelo: THREE.Object3D; materiales: THREE.Material[] } | null = null;
+	let figura: FiguraV2 | null = null;
 	let pedido = 0;
 	let cerrada = false;
 	let cuadro = 0;
@@ -61,6 +68,7 @@ export function crearVistaArmario(lienzo: HTMLCanvasElement, url: Url, reducido:
 		const dt = Math.min(0.1, (ahora - antes) / 1000);
 		antes = ahora;
 		if (!reducido) giro.rotation.y += dt * 0.6;
+		if (!reducido) figura?.animar(dt, { velocidad: 0, enAire: false });
 		render.render(escena, camara);
 		if (!reducido) cuadro = requestAnimationFrame(dibujar);
 	};
@@ -68,24 +76,54 @@ export function crearVistaArmario(lienzo: HTMLCanvasElement, url: Url, reducido:
 	giro.rotation.y = -0.5;
 	cuadro = requestAnimationFrame(dibujar);
 
+	const quitar = () => {
+		if (puesto) {
+			giro.remove(puesto.modelo);
+			soltarModelo(puesto.materiales);
+			puesto = null;
+		}
+		if (figura) {
+			giro.remove(figura.objeto);
+			figura.dispose();
+			figura = null;
+		}
+	};
+
 	return {
 		async mostrar(a) {
 			const este = ++pedido;
 			const modelo = await bajarAtuendo(a, url);
 			if (cerrada || este !== pedido) return;
-			if (puesto) {
-				giro.remove(puesto.modelo);
-				soltarModelo(puesto.materiales);
-			}
+			quitar();
 			puesto = { modelo, materiales: materialesPropios(modelo) };
 			giro.add(modelo);
 			if (reducido) render.render(escena, camara);
+		},
+		async mostrarV2(o) {
+			const este = ++pedido;
+			const [base, ...recambios] = await Promise.all([
+				bajarArchivoV2(url, ARCHIVO_FIGURA),
+				...LISTA_RECAMBIOS.map((r) => {
+					const op = RECAMBIOS[r].opciones[o[r]] as { archivo?: string } | undefined;
+					return op?.archivo ? bajarArchivoV2(url, op.archivo) : Promise.resolve(null);
+				})
+			]);
+			if (cerrada || este !== pedido) return;
+			quitar();
+			const f = crearFiguraV2(base);
+			LISTA_RECAMBIOS.forEach((r, i) => f.recambiar(SLOTS_DE[r], recambios[i]));
+			figura = f;
+			giro.add(f.objeto);
+			if (reducido) render.render(escena, camara);
+		},
+		saludar() {
+			figura?.saludar();
 		},
 		dispose() {
 			cerrada = true;
 			cancelAnimationFrame(cuadro);
 			observador.disconnect();
-			if (puesto) soltarModelo(puesto.materiales);
+			quitar();
 			disco.geometry.dispose();
 			(disco.material as THREE.Material).dispose();
 			render.dispose();

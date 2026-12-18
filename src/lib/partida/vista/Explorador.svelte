@@ -278,6 +278,11 @@
 			} else cambiarPuntero(otroPuntero(puntero));
 			return;
 		}
+		// H: el avatar saluda (se ve en tercera persona; los demás no lo ven, no viaja por la red).
+		if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			if (!e.repeat) escena?.saludar();
+			return;
+		}
 		if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 		teclas.add(e.code);
 	}

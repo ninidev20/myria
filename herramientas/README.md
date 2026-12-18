@@ -7,3 +7,8 @@ Scripts que generan las imágenes de la landing.
 - `compartir.py`: arma la imagen para compartir (1200 × 630) con la ilustración de portada y el logo. Necesita Pillow y la fuente Inter.
 
 La ilustración de portada fue generada con IA por Ricardo (NiniDev20). Está en `static/portada/` en AVIF y WebP a 640, 1024 y 1672 px de ancho.
+
+## Avatar v2
+
+- `avatar-v2.ts`: prepara el avatar modular v2 de Arais (`Myria-Avatar-v2.glb` del paquete) en `static/arte/avatar/`, cuantizado y con gzip, y arma dos recambios de prueba (melena y chaqueta larga). Usa `@gltf-transform`, que no es dependencia del sitio: instrucciones en el archivo.
+- `foto-avatar.ts`: dibuja por software una hoja de fotos del avatar (frente, perfil, espalda, marcha, saludo, recambios y tinte) con el mismo código del juego, para revisarlo donde no hay WebGL. Uso: `bun herramientas/foto-avatar.ts salida.png`.

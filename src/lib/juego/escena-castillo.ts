@@ -263,7 +263,7 @@ export function crearEscenaCastillo(lienzo: HTMLCanvasElement, calidad: Calidad,
 	escena.add(salaBloques);
 
 	const mancha = texturaMancha();
-	const heroe = visual(crearAvatar(COLORES_AVATAR[0]).objeto, mancha, 1.1);
+	const heroe = visual(crearAvatar({ color: COLORES_AVATAR[0] }).objeto, mancha, 1.1);
 	// El avatar de bloques mira a −Z; los GLB miran a +Z: se compensa al llegar el modelo.
 	escena.add(heroe.base);
 	const guardian = visual(bloqueGuardian(), mancha, 2.4);
