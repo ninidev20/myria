@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { MARFIL, Terreno, type Caja } from '@myria/nucleo';
-import { distanciaMeta, opacidadAvatar, pivote, posicionDeCamara, suavizarDistancia, TERCERA } from './camara';
+import { acercarAngulo, distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion } from './camara';
 
 const vacio = () => ({ terreno: new Terreno(), obstaculos: [] as Caja[] });
 const norte = { x: 0, y: 0, z: -1 };
@@ -53,5 +53,37 @@ describe('cámara en tercera persona', () => {
 		expect(opacidadAvatar(TERCERA.minima)).toBeCloseTo(0.2);
 		expect(opacidadAvatar(1)).toBeGreaterThan(0.2);
 		expect(opacidadAvatar(1)).toBeLessThan(1);
+	});
+});
+
+describe('cámara de persecución', () => {
+	const vacio = { terreno: new Terreno(), obstaculos: [] as Caja[] };
+	test('queda detrás del coche según su rumbo y mira por delante', () => {
+		const p: Persecucion = { giro: 0, distancia: 0, ultimo: null };
+		const { posicion, mira } = pasoPersecucion(p, { x: 10, y: 1, z: 10, giro: 0 }, vacio, 0.016);
+		// Con giro 0 el coche avanza hacia -Z: la cámara queda en +Z y más alta.
+		expect(posicion.z).toBeGreaterThan(10 + 5);
+		expect(posicion.y).toBeGreaterThan(2.5);
+		expect(mira.z).toBeLessThan(10);
+		expect(Math.abs(posicion.x - 10)).toBeLessThan(1e-9);
+	});
+	test('el rumbo alcanza al del coche con retraso y salta tras un reaparecer', () => {
+		const p: Persecucion = { giro: 0, distancia: 0, ultimo: null };
+		pasoPersecucion(p, { x: 0, y: 1, z: 0, giro: 0 }, vacio, 0.016);
+		pasoPersecucion(p, { x: 0, y: 1, z: -0.2, giro: 1 }, vacio, 0.016);
+		expect(p.giro).toBeGreaterThan(0);
+		expect(p.giro).toBeLessThan(0.2);
+		pasoPersecucion(p, { x: 40, y: 1, z: 40, giro: 2 }, vacio, 0.016);
+		expect(p.giro).toBe(2);
+	});
+	test('se acerca de golpe si hay una pared detrás', () => {
+		const t = new Terreno();
+		for (let x = -3; x <= 3; x++) for (let y = 0; y <= 6; y++) t.poner(x, y, 3, MARFIL);
+		const p: Persecucion = { giro: 0, distancia: 0, ultimo: null };
+		const { posicion } = pasoPersecucion(p, { x: 0.5, y: 1, z: 0.5, giro: 0 }, { terreno: t, obstaculos: [] }, 0.016);
+		expect(posicion.z).toBeLessThan(3);
+	});
+	test('acercarAngulo toma el camino corto', () => {
+		expect(acercarAngulo(3, -3, 1)).toBeCloseTo(-3 + 2 * Math.PI);
 	});
 });

@@ -141,6 +141,8 @@
 	const poses = crearPoses(s, partida);
 	function alCuadro(_dt: number, e: Escena) {
 		poses(e, apodos);
+		// La cámara va detrás del kart propio; la de caminar de Myria no cambia.
+		e.seguir({ x: coche.x, y: 1, z: coche.z, giro: coche.giro });
 		const piezas: Pieza[] = [];
 		const proxima = pasadasLocal % PISTA.puertas;
 		for (let n = 0; n < PISTA.puertas; n++) {
@@ -203,7 +205,8 @@
 	alEscena={(e) => (escena = e)}
 	{alCuadro}
 	{mando}
-	ayuda="W o ↑ · Acelerar / S o ↓ · Frenar y reversa / A D · Girar / R · Volver a la pista / V · Vista"
+	ayuda="W o ↑ · Acelerar / S o ↓ · Frenar y reversa / A D · Girar / R · Volver a la pista"
+	vistaFija
 	quieto={espera}
 >
 	{#snippet botones()}

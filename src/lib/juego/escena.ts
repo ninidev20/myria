@@ -22,7 +22,7 @@ import {
 	type Vec3
 } from '@myria/nucleo';
 import { COLORES_AVATAR, crearAvatar, type Avatar } from './avatar';
-import { distanciaMeta, opacidadAvatar, pivote, posicionDeCamara, suavizarDistancia, TERCERA } from './camara';
+import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion, type Rumbo } from './camara';
 import type { Vista } from './preferencias';
 import { PERFILES, type Calidad, type Perfil } from './calidad';
 import { ALTO_PIEZA, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
@@ -58,6 +58,8 @@ export type Escena = {
 	 * para la mira fija del centro. La partida recibe el rayo de la cámara por ese punto.
 	 */
 	apuntar(cursor: { x: number; y: number } | null): void;
+	/** Cámara detrás de un coche que se mueve por su cuenta (no del avatar); null la suelta. */
+	seguir(coche: Rumbo | null): void;
 	/** Lo que muestra el bloque fantasma ahora (la misma elección que usará poner). */
 	seleccion(): Previa | null;
 	/** Los demás jugadores de una partida (los que no se nombran se quitan). */
@@ -385,6 +387,9 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	escena.add(tablero.objeto);
 	let vistaActual: Vista = 'primera';
 	let distanciaCamara: number = TERCERA.minima;
+	/** Coche al que sigue la cámara (Vuelta al Faro); null con los controles de caminar. */
+	let seguido: Rumbo | null = null;
+	const persecucion: Persecucion = { giro: 0, distancia: 0, ultimo: null };
 	let cursor: { x: number; y: number } | null = null;
 	const lanzador = new THREE.Raycaster();
 	const centro0 = new THREE.Vector2();
@@ -589,6 +594,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		apuntar(c) {
 			cursor = c;
 		},
+		seguir(coche) {
+			seguido = coche;
+			if (!coche) persecucion.ultimo = null;
+		},
 		seleccion() {
 			return previaActual;
 		},
@@ -653,8 +662,13 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			const ojos = partida.ojos();
 			ojosY = ojos.y - ojosY > 2 || ojosY - ojos.y > 0.01 ? ojos.y : ojosY + (ojos.y - ojosY) * Math.min(1, dt * 14);
 			camara.rotation.set(partida.inclinacion, partida.giro, 0);
-			const tercera = vistaActual === 'tercera';
-			if (tercera) {
+			const tercera = vistaActual === 'tercera' && !seguido;
+			if (seguido) {
+				const solidos = { terreno: partida.terreno, obstaculos: partida.plantilla.obstaculos };
+				const { posicion: c, mira } = pasoPersecucion(persecucion, seguido, solidos, dt);
+				camara.position.set(c.x, c.y, c.z);
+				camara.lookAt(mira.x, mira.y, mira.z);
+			} else if (tercera) {
 				const solidos = { terreno: partida.terreno, obstaculos: partida.plantilla.obstaculos };
 				const dir = partida.direccion();
 				const desde = pivote({ x: ojos.x, y: ojosY, z: ojos.z }, solidos);
@@ -671,7 +685,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 			// Apuntar: en primera con mira fija, desde los ojos (lo de siempre); si no, el rayo de
 			// la cámara por la mira o por el cursor. La partida valida alcance y vista desde los ojos.
-			if (!tercera && !cursor) partida.apuntarCon(null);
+			if (seguido || (!tercera && !cursor)) partida.apuntarCon(null);
 			else {
 				lanzador.setFromCamera(cursor ? centro0.set(cursor.x, cursor.y) : centro0.set(0, 0), camara);
 				const { origin: o, direction: d } = lanzador.ray;
