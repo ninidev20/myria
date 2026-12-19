@@ -27,7 +27,7 @@ import {
 } from '@myria/nucleo';
 import { archivo } from '../rutas';
 import { COLORES_AVATAR, crearAvatar } from './avatar';
-import { PERFILES, type Calidad } from './calidad';
+import { PERFILES, resolucion, type Calidad } from './calidad';
 import { ARTE_CASTILLO, ataqueDuende, clipHeroe, ORDEN_DE_CARGA, poseGuardian, RUTA_CASTILLO } from './castillo-arte';
 import { crearEfectos, TONOS } from './efectos-castillo';
 import { huesosGuardian, poseBarrido, reposar, type HuesosGuardian } from './guardian-barrido';
@@ -231,10 +231,10 @@ const DESTELLO = new THREE.Color('#fff1d6');
 
 type MaterialConBrillo = THREE.Material & { emissive?: THREE.Color; emissiveIntensity?: number };
 
-export function crearEscenaCastillo(lienzo: HTMLCanvasElement, calidad: Calidad, reducido: boolean): EscenaCastillo {
+export function crearEscenaCastillo(lienzo: HTMLCanvasElement, calidad: Calidad, reducido: boolean, escala = 1): EscenaCastillo {
 	const perfil = PERFILES[calidad];
 	const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: perfil.antialias, powerPreference: 'high-performance' });
-	render.setPixelRatio(Math.min(devicePixelRatio || 1, perfil.pixeles));
+	render.setPixelRatio(resolucion(devicePixelRatio || 1, innerWidth, innerHeight, perfil, escala));
 	render.outputColorSpace = THREE.SRGBColorSpace;
 	render.toneMapping = THREE.ACESFilmicToneMapping;
 	render.toneMappingExposure = 1.17;
@@ -780,6 +780,7 @@ export function crearEscenaCastillo(lienzo: HTMLCanvasElement, calidad: Calidad,
 			render.render(escena, camara);
 		},
 		tamaño(ancho, alto) {
+			render.setPixelRatio(resolucion(devicePixelRatio || 1, ancho, alto, perfil, escala));
 			render.setSize(ancho, alto, false);
 			vertical = alto > ancho;
 			camara.aspect = ancho / Math.max(1, alto);

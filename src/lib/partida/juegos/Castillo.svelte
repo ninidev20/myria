@@ -31,7 +31,7 @@
 	} from '@myria/nucleo';
 	import AyudaControles from '#lib/juego/AyudaControles.svelte';
 	import type { DatosAyuda } from '#lib/juego/ayuda.ts';
-	import { calidadInicial } from '#lib/juego/calidad.ts';
+	import { calidadAlAbrir } from '#lib/juego/equipo.ts';
 	import { vectorDePalanca } from '#lib/juego/controles.ts';
 	import type { EscenaCastillo } from '#lib/juego/escena-castillo.ts';
 	import { crearSonido, type Sonido } from '#lib/juego/sonido-castillo.ts';
@@ -309,7 +309,7 @@
 		alCambiar();
 		tactil = matchMedia('(pointer: coarse)').matches;
 		const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const calidad = calidadInicial(null, localStorage.getItem('myria.calidad'), tactil);
+		const { calidad, escala } = calidadAlAbrir(tactil);
 		silencio = localStorage.getItem(CLAVE_SILENCIO) === '1';
 		sonido = crearSonido(silencio);
 
@@ -323,7 +323,7 @@
 
 		import('#lib/juego/escena-castillo.ts').then(({ crearEscenaCastillo }) => {
 			if (!vivo || !lienzo) return;
-			escena = crearEscenaCastillo(lienzo, calidad, reducido);
+			escena = crearEscenaCastillo(lienzo, calidad, reducido, escala);
 			escena.tamaño(lienzo.clientWidth, lienzo.clientHeight);
 			medir.observe(lienzo);
 		});
