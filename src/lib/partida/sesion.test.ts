@@ -69,6 +69,18 @@ describe('partida por enlace (en memoria)', () => {
 		inv.salir();
 	});
 
+	test('el anfitrión reenvía las poses más seguido que la mesa (se ven más suaves)', async () => {
+		const puerta = puertaEnMemoria();
+		const lento: Tiempos = { ...rapido, tick: 1000, poses: 10 };
+		const anf = new Anfitrion(contador, null, 'contador@1', 'Ana', puerta, 1, lento);
+		const inv = await Invitado.entrar(puerta.entrar(), { apodo: 'Beto', juego: 'contador', revision: 'contador@1' }, lento);
+		anf.pose([1, 2, 3, 0, 0, 500]);
+		await esperar(60);
+		expect([...inv.poses().values()]).toEqual([[1, 2, 3, 0, 0, 500]]);
+		anf.salir();
+		inv.salir();
+	});
+
 	test('mesa llena, otra revisión u otro juego: rechazo con motivo', async () => {
 		const puerta = puertaEnMemoria();
 		const anf = new Anfitrion(contador, null, 'contador@1', 'Ana', puerta, 1, rapido);

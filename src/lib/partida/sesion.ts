@@ -37,8 +37,9 @@ export type Sesion = {
 	salir(): void;
 };
 
-export type Tiempos = { tick: number; latido: number; silencio: number; hola: number };
-export const TIEMPOS: Tiempos = { tick: 100, latido: 2000, silencio: 9000, hola: 8000 };
+/** `poses`: cada cuánto reenvía el anfitrión las poses (más seguido que la mesa, para que se vean suaves). */
+export type Tiempos = { tick: number; latido: number; silencio: number; hola: number; poses?: number };
+export const TIEMPOS: Tiempos = { tick: 100, latido: 2000, silencio: 9000, hola: 8000, poses: 40 };
 
 const idAzar = () => {
 	const b = new Uint8Array(6);
@@ -106,6 +107,7 @@ export class Anfitrion implements Sesion {
 		this.mesaViva = new Mesa(reglas, config, revision, { id: this.yo, apodo: apodoLimpio(apodo) }, semilla);
 		puerta?.alConectar((c) => this.recibir(c));
 		this.relojes.push(setInterval(() => this.tick(), tiempos.tick));
+		this.relojes.push(setInterval(() => this.difundirPoses(), tiempos.poses ?? tiempos.tick));
 		this.relojes.push(setInterval(() => this.latir(), tiempos.latido));
 		this.difundir();
 	}
@@ -162,8 +164,14 @@ export class Anfitrion implements Sesion {
 	private tick() {
 		this.mesaViva.avanzar(Date.now());
 		this.difundir();
+		this.difundirPoses();
+	}
+
+	/** Reenvía las poses si cambiaron (o si cambió si se deben ver). */
+	private difundirPoses() {
 		const aVista = this.mesaViva.posesVisibles();
-		if (aVista !== this.posesAVista) {
+		const cambioVista = aVista !== this.posesAVista;
+		if (cambioVista) {
 			this.posesAVista = aVista;
 			this.posesCambiaron = true;
 		}
@@ -173,7 +181,8 @@ export class Anfitrion implements Sesion {
 			const p = aVista ? Object.fromEntries(this.posesVivas) : {};
 			for (const inv of this.invitados.values())
 				if (inv.dentro) inv.conexion.enviar(JSON.stringify({ t: 'poses', p } satisfies DeAnfitrion));
-			this.oyentes.avisar();
+			// Las poses se leen en cada cuadro: solo se avisa a la pantalla si cambió si se ven.
+			if (cambioVista) this.oyentes.avisar();
 		}
 	}
 
@@ -340,8 +349,10 @@ export class Invitado implements Sesion {
 			this.ponerMesa(m.mesa);
 			this.oyentes.avisar();
 		} else if (m.t === 'poses') {
+			const antes = this.posesVivas;
 			this.posesVivas = new Map(Object.entries(m.p).filter(([id]) => id !== this.yo));
-			this.oyentes.avisar();
+			// Las poses se leen en cada cuadro: solo se avisa si alguien apareció o desapareció.
+			if (antes.size !== this.posesVivas.size || [...this.posesVivas.keys()].some((id) => !antes.has(id))) this.oyentes.avisar();
 		} else if (m.t === 'cierre') this.cortar('anfitrion-salio');
 	}
 

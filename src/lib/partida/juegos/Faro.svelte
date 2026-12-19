@@ -140,7 +140,8 @@
 	// --- Cada cuadro: poses, coches, puertas y la flecha hacia la próxima. ---
 	const poses = crearPoses(s, partida);
 	function alCuadro(_dt: number, e: Escena) {
-		poses(e, apodos);
+		// Los karts de los demás, suavizados (no saltan a cada pose que llega).
+		const otros = poses(e, apodos);
 		// La cámara va detrás del kart propio; la de caminar de Myria no cambia.
 		e.seguir({ x: coche.x, y: 1, z: coche.z, giro: coche.giro });
 		const piezas: Pieza[] = [];
@@ -152,8 +153,8 @@
 		}
 		const color = (id: string) => COLORES_AVATAR[(apodos.get(id)?.color ?? 0) % COLORES_AVATAR.length];
 		piezas.push({ tipo: 'coche', x: coche.x, y: 1, z: coche.z, giro: coche.giro, color: color(s.yo), id: s.yo, kart: skinFaro(s.yo, modo === 'solo', apodos.get(s.yo)?.color ?? 0) });
-		for (const [id, pose] of s.poses())
-			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: pose[0], y: 1, z: pose[2], giro: pose[3], color: color(id), id, kart: skinFaro(id, false, apodos.get(id)?.color ?? 0) });
+		for (const [id, v] of otros)
+			if (apodos.has(id)) piezas.push({ tipo: 'coche', x: v.pos.x, y: 1, z: v.pos.z, giro: v.giro, color: color(id), id, kart: skinFaro(id, false, apodos.get(id)?.color ?? 0) });
 		if (modo === 'solo' && estado && 'rivales' in estado) {
 			const solo = estado as EstadoFaroSolo;
 			for (const r of solo.rivales) {
