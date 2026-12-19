@@ -21,7 +21,10 @@ export const JUGADOR = {
 	escalon: 1,
 	altoAgachado: 1.5,
 	ojosAgachado: 1.27,
-	velocidadAgachado: 1.6
+	velocidadAgachado: 1.6,
+	/** Volando (modo construir): más rápido de lado, y sube o baja con Espacio y Shift. */
+	velocidadVuelo: 7,
+	subidaVuelo: 6
 } as const;
 
 /** Cuánto se recorta un paso cada vez que se queda sin apoyo (agachado). */
@@ -37,6 +40,11 @@ export type Cuerpo = {
 	enSuelo: boolean;
 	/** Agachado: más bajo, más lento y protegido del borde. */
 	agachado?: boolean;
+	/**
+	 * Volando: sin gravedad; saltar sube y agacharse baja. Choca igual con los bloques. Al bajar
+	 * hasta tocar el suelo deja de volar, como en los juegos de bloques.
+	 */
+	volando?: boolean;
 };
 
 /** Lo que el jugador quiere hacer en este momento. */
@@ -105,6 +113,7 @@ export function avanzar(cuerpo: Cuerpo, entrada: Entrada, dt: number, mundo: Sol
 }
 
 function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
+	if (cuerpo.volando) return pasoVolando(cuerpo, entrada, h, mundo);
 	// Agacharse es inmediato; levantarse, solo si cabe de pie.
 	if (entrada.agachar) cuerpo.agachado = true;
 	else if (cuerpo.agachado && estaLibre(cuerpo.pos, mundo, JUGADOR.alto)) cuerpo.agachado = false;
@@ -136,6 +145,29 @@ function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
 	const apoyado = estabaEnSuelo || cuerpo.enSuelo;
 	moverHorizontal(cuerpo, 'x', cuerpo.vel.x * h, mundo, apoyado, borde);
 	moverHorizontal(cuerpo, 'z', cuerpo.vel.z * h, mundo, apoyado, borde);
+}
+
+function pasoVolando(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
+	// Se vuela de pie (si cabe); Shift sirve para bajar.
+	if (cuerpo.agachado && estaLibre(cuerpo.pos, mundo, JUGADOR.alto)) cuerpo.agachado = false;
+	const sen = Math.sin(entrada.giro);
+	const cos = Math.cos(entrada.giro);
+	let ax = -sen * entrada.adelante + cos * entrada.derecha;
+	let az = -cos * entrada.adelante - sen * entrada.derecha;
+	const largo = Math.hypot(ax, az);
+	if (largo > 1) {
+		ax /= largo;
+		az /= largo;
+	}
+	cuerpo.vel.x = ax * JUGADOR.velocidadVuelo;
+	cuerpo.vel.z = az * JUGADOR.velocidadVuelo;
+	const subir = (entrada.saltar ? 1 : 0) - (entrada.agachar ? 1 : 0);
+	cuerpo.vel.y = subir * JUGADOR.subidaVuelo;
+	moverVertical(cuerpo, cuerpo.vel.y * h, mundo);
+	// Bajando hasta el suelo: se aterriza.
+	if (subir < 0 && cuerpo.enSuelo) cuerpo.volando = false;
+	moverHorizontal(cuerpo, 'x', cuerpo.vel.x * h, mundo, false);
+	moverHorizontal(cuerpo, 'z', cuerpo.vel.z * h, mundo, false);
 }
 
 function moverVertical(cuerpo: Cuerpo, dy: number, mundo: Solidos) {

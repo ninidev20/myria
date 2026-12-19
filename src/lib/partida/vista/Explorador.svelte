@@ -7,7 +7,7 @@
 	import type { Escena } from '#lib/juego/escena.ts';
 	import type { Calidad } from '#lib/juego/calidad.ts';
 	import { ControlCalidad, NOMBRE_CALIDAD } from '#lib/juego/equipo.ts';
-	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
+	import { DobleToque, entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { GestoDedo, GestoDerecho, TOQUE_LARGO } from '#lib/juego/gesto.ts';
 	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
@@ -82,6 +82,12 @@
 	let avisoModo = $state('');
 	let relojAviso: ReturnType<typeof setTimeout> | undefined;
 	let agachado = $state(false);
+	/** Volando (solo donde la partida lo permite: los juegos de construir). */
+	let volando = $state(false);
+	/** En el celular, volando: el botón ↓ baja mientras se mantiene. */
+	let bajarTactil = $state(false);
+	const dobleEspacio = new DobleToque();
+	const dobleSalto = new DobleToque();
 	let tactil = $state(false);
 	/**
 	 * Hay ratón. No basta con «no táctil»: una PC con pantalla táctil, o un Firefox en Linux con
@@ -147,7 +153,7 @@
 				const dt = Math.min(0.1, (ahora - antes) / 1000);
 				antes = ahora;
 				if (escena) {
-					const entrada = detenido() ? { adelante: 0, derecha: 0, saltar: false } : entradaDe(teclas, palanca, saltoTactil, agacharTactil);
+					const entrada = detenido() ? { adelante: 0, derecha: 0, saltar: false } : entradaDe(teclas, palanca, saltoTactil, agacharTactil || bajarTactil);
 					if (mando) mando(entrada, dt);
 					else {
 						partida.mover(entrada);
@@ -166,6 +172,7 @@
 						}
 					}
 					if (partida.agachado !== agachado) agachado = partida.agachado;
+					if (partida.volando !== volando) volando = partida.volando;
 				}
 				cuadro = requestAnimationFrame(bucle);
 			};
@@ -201,6 +208,7 @@
 
 	function soltarDedos() {
 		teclas.clear();
+		bajarTactil = false;
 		palanca = { x: 0, y: 0 };
 		perilla = { x: 0, y: 0 };
 		saltoTactil = false;
@@ -313,8 +321,27 @@
 			if (!e.repeat) escena?.saludar();
 			return;
 		}
+		// Volar: F, o Espacio dos veces seguidas.
+		if (partida.puedeVolar && !mando && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+			if (e.code === 'KeyF') return alternarVuelo();
+			if (e.code === 'Space' && dobleEspacio.pulsar(performance.now())) alternarVuelo();
+		}
 		if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 		teclas.add(e.code);
+	}
+
+	function alternarVuelo() {
+		if (detenido()) return;
+		volando = partida.alternarVuelo();
+		agacharTactil = false;
+		bajarTactil = false;
+		avisarModo(volando ? (tactil ? 'Volando · ↑ sube, ↓ baja · ↑ dos veces para bajar' : 'Volando · Espacio sube, Shift baja · F para dejar de volar') : 'Dejaste de volar');
+	}
+
+	function saltarTactil(e: PointerEvent) {
+		e.preventDefault();
+		saltoTactil = true;
+		if (partida.puedeVolar && dobleSalto.pulsar(performance.now())) alternarVuelo();
 	}
 
 	function alSoltar(e: KeyboardEvent) {
@@ -510,7 +537,8 @@
 			</div>
 		</header>
 
-		{#if agachado && !quieto}<p class="estado-agachado" role="status">Agachado</p>{/if}
+		{#if volando && !quieto}<p class="estado-agachado" role="status">Volando</p>
+		{:else if agachado && !quieto}<p class="estado-agachado" role="status">Agachado</p>{/if}
 		<p class="aviso-modo" role="status">{avisoModo}</p>
 
 		{#if !quieto}
@@ -549,13 +577,29 @@
 				</div>
 				<div class="acciones">
 					{#if !mando}
-					<button type="button" class="agachar" aria-label="Agacharse" aria-pressed={agacharTactil} onclick={() => (agacharTactil = !agacharTactil)}>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
-					</button>
+					{#if volando}
+						<button
+							type="button"
+							class="agachar"
+							aria-label="Bajar"
+							aria-pressed={bajarTactil}
+							onpointerdown={(e) => (e.preventDefault(), (bajarTactil = true))}
+							onpointerup={() => (bajarTactil = false)}
+							onpointercancel={() => (bajarTactil = false)}
+							onpointerleave={() => (bajarTactil = false)}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+						</button>
+					{:else}
+						<button type="button" class="agachar" aria-label="Agacharse" aria-pressed={agacharTactil} onclick={() => (agacharTactil = !agacharTactil)}>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+						</button>
+					{/if}
 					<button
 						type="button"
-						aria-label="Saltar"
-						onpointerdown={(e) => (e.preventDefault(), (saltoTactil = true))}
+						class:vuelo={volando}
+						aria-label={volando ? 'Subir (dos veces: dejar de volar)' : partida.puedeVolar ? 'Saltar (dos veces: volar)' : 'Saltar'}
+						onpointerdown={saltarTactil}
 						onpointerup={() => (saltoTactil = false)}
 						onpointercancel={() => (saltoTactil = false)}
 						onpointerleave={() => (saltoTactil = false)}
@@ -577,7 +621,7 @@
 <AyudaControles
 	bind:abierta={ayudaAbierta}
 	listo={estado === 'jugando' && !quieto}
-	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra, tocarParaConstruir: construir }}
+	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra, tocarParaConstruir: construir, volar: partida.puedeVolar && !mando }}
 />
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
@@ -787,6 +831,11 @@
 		font-size: 12px;
 		font-weight: 600;
 		pointer-events: none;
+	}
+
+	.acciones .vuelo {
+		border-color: #9fd8ff;
+		box-shadow: 0 0 0 2px #9fd8ff66;
 	}
 
 	.acciones .agachar[aria-pressed='true'] {

@@ -12,6 +12,7 @@
 	import {
 		accionDe,
 		avisoDe,
+		DobleToque,
 		entradaDe,
 		mirarCon,
 		NOMBRES_LUGAR,
@@ -81,6 +82,11 @@
 	let miraFijaFalla = $state(false);
 	let agacharTactil = $state(false);
 	let agachado = $state(false);
+	/** Volando: Mis mundos es para construir, así que siempre se puede (F, Espacio dos veces o ↑ dos veces). */
+	let volando = $state(false);
+	let bajarTactil = $state(false);
+	const dobleEspacio = new DobleToque();
+	const dobleSalto = new DobleToque();
 	let noCabe = $state('');
 	let tactil = $state(false);
 	/** Hay ratón (ver Explorador): se ofrecen el cursor libre y la mira fija aunque el equipo diga «táctil». */
@@ -143,7 +149,7 @@
 				if (!mundo) throw new Error('sin-mundo');
 				nombre = mundo.nombre;
 				const bloques = await almacen.leerBloques(mundo.id);
-				partida = new Partida({ bloques, plantilla: plantillaDe(mundo), umbral: mundo.umbral });
+				partida = new Partida({ bloques, plantilla: plantillaDe(mundo), umbral: mundo.umbral, vuelo: true });
 				conUmbral = !!partida.umbral;
 				umbralFuturo = !partida.umbral && plantillaDe(mundo) !== 'isla-umbral' && !!mundo.umbral;
 				leerProgreso();
@@ -193,7 +199,7 @@
 				antes = ahora;
 				if (partida && escena) {
 					if (!pausa && !mochila) {
-						partida.mover(entradaDe(teclas, palanca, saltoTactil, agacharTactil));
+						partida.mover(entradaDe(teclas, palanca, saltoTactil, agacharTactil || bajarTactil));
 						partida.avanzar(dt);
 					}
 					const cambios = partida.cambios();
@@ -213,6 +219,7 @@
 						}
 					}
 					if (partida.agachado !== agachado) agachado = partida.agachado;
+					if (partida.volando !== volando) volando = partida.volando;
 					const sel = escena.seleccion();
 					const texto = sel && !sel.valido && sel.motivo ? (NO_CABE[sel.motivo] ?? '') : '';
 					if (texto !== noCabe) noCabe = texto;
@@ -362,6 +369,7 @@
 	/** Suelta todos los dedos y teclas (pausa, mochila, giro de pantalla, perder el foco). */
 	function soltarDedos() {
 		teclas.clear();
+		bajarTactil = false;
 		palanca = { x: 0, y: 0 };
 		perilla = { x: 0, y: 0 };
 		saltoTactil = false;
@@ -499,8 +507,27 @@
 			requestAnimationFrame(pausar);
 			return;
 		}
+		// Volar: F, o Espacio dos veces seguidas.
+		if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+			if (e.code === 'KeyF') return alternarVuelo();
+			if (e.code === 'Space' && dobleEspacio.pulsar(performance.now())) alternarVuelo();
+		}
 		if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 		teclas.add(e.code);
+	}
+
+	function alternarVuelo() {
+		if (!partida || pausa || mochila || ayudaAbierta) return;
+		volando = partida.alternarVuelo();
+		agacharTactil = false;
+		bajarTactil = false;
+		avisar(volando ? (tactil ? 'Volando · ↑ sube, ↓ baja · ↑ dos veces para bajar' : 'Volando · Espacio sube, Shift baja · F para dejar de volar') : 'Dejaste de volar');
+	}
+
+	function saltarTactil(e: PointerEvent) {
+		e.preventDefault();
+		saltoTactil = true;
+		if (dobleSalto.pulsar(performance.now())) alternarVuelo();
 	}
 
 	function alSoltar(e: KeyboardEvent) {
@@ -691,7 +718,8 @@
 			</div>
 		</header>
 
-		{#if agachado}<p class="estado-agachado" role="status">Agachado</p>{/if}
+		{#if volando}<p class="estado-agachado" role="status">Volando</p>
+		{:else if agachado}<p class="estado-agachado" role="status">Agachado</p>{/if}
 		{#if noCabe}<p class="no-cabe" aria-hidden="true">{noCabe}</p>{/if}
 
 		<span class="mira" aria-hidden="true">
@@ -764,19 +792,35 @@
 						{accion ?? 'Usar'}
 					</button>
 				{/if}
+				{#if volando}
+					<button
+						type="button"
+						class="agachar"
+						aria-label="Bajar"
+						aria-pressed={bajarTactil}
+						onpointerdown={(e) => (e.preventDefault(), (bajarTactil = true))}
+						onpointerup={() => (bajarTactil = false)}
+						onpointercancel={() => (bajarTactil = false)}
+						onpointerleave={() => (bajarTactil = false)}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="agachar"
+						aria-label="Agacharse"
+						aria-pressed={agacharTactil}
+						onclick={() => (agacharTactil = !agacharTactil)}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
+					</button>
+				{/if}
 				<button
 					type="button"
-					class="agachar"
-					aria-label="Agacharse"
-					aria-pressed={agacharTactil}
-					onclick={() => (agacharTactil = !agacharTactil)}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7 7 7-7m-7 7V4" /></svg>
-				</button>
-				<button
-					type="button"
-					aria-label="Saltar"
-					onpointerdown={(e) => (e.preventDefault(), (saltoTactil = true))}
+					class:vuelo={volando}
+					aria-label={volando ? 'Subir (dos veces: dejar de volar)' : 'Saltar (dos veces: volar)'}
+					onpointerdown={saltarTactil}
 					onpointerup={() => (saltoTactil = false)}
 					onpointercancel={() => (saltoTactil = false)}
 					onpointerleave={() => (saltoTactil = false)}
@@ -882,6 +926,7 @@
 	listo={estado === 'jugando'}
 	datos={{
 		tactil,
+		volar: true,
 		acciones: { primario: 'Quitar', secundario: 'Poner' },
 		extra: [
 			{ teclas: 'E', texto: 'Usar' },
@@ -1100,6 +1145,11 @@
 	.no-cabe {
 		top: calc(50% + 22px);
 		border: 1px dashed #ff8a7a;
+	}
+
+	.acciones .vuelo {
+		border-color: #9fd8ff;
+		box-shadow: 0 0 0 2px #9fd8ff66;
 	}
 
 	.acciones .agachar[aria-pressed='true'] {

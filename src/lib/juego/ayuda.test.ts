@@ -28,6 +28,11 @@ describe('ayuda de controles', () => {
 		expect(l).toContainEqual({ teclas: 'Mantén el dedo', texto: 'Quitar' });
 		expect(teclas(lineasAyuda({ tactil: true, acciones }))).not.toContain('Toca un lugar');
 	});
+	test('donde se puede volar, la ayuda lo dice en PC y en el celular', () => {
+		expect(teclas(lineasAyuda({ tactil: false, acciones, volar: true }))).toContain('F o Espacio dos veces');
+		expect(teclas(lineasAyuda({ tactil: true, acciones, volar: true }))).toContain('Botón ↑ dos veces');
+		expect(teclas(lineasAyuda({ tactil: false, acciones }))).not.toContain('F o Espacio dos veces');
+	});
 	test('el aviso confirma el modo y dice cómo volver', () => {
 		expect(avisoDeModo({ vista: 'tercera' })).toContain('Tercera');
 		expect(avisoDeModo({ puntero: 'libre' })).toContain('C para volver');

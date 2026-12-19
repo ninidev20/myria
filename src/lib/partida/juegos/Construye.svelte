@@ -58,6 +58,8 @@
 	// Lo que se puede editar lo decide el estado confirmado; el fantasma lo muestra igual.
 	const partida = new Partida({
 		armada: arenaConstruye(),
+		// Volar (F, Espacio dos veces o ↑ dos veces en el celular) para construir alto.
+		vuelo: true,
 		permiso: (x, y, z) => puedeEditar(estado, sesion.yo, x, y, z, Date.now() + sesion.desfase())
 	});
 
@@ -97,6 +99,7 @@
 				const f = frenteDeParcela(mia);
 				partida.jugador.pos = { x: f.x, y: f.y, z: f.z };
 				partida.jugador.vel = { x: 0, y: 0, z: 0 };
+				partida.aterrizar();
 				partida.mirar(f.giro, -0.3);
 			}
 		}
@@ -110,6 +113,7 @@
 				const f = frenteDeParcela(estado.parcelas[dueno.id]);
 				partida.jugador.pos = { x: f.x, y: f.y, z: f.z };
 				partida.jugador.vel = { x: 0, y: 0, z: 0 };
+				partida.aterrizar();
 				partida.mirar(f.giro, -0.35);
 			}
 		}

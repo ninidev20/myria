@@ -81,3 +81,19 @@ export const PISTAS: Record<Lugar, string> = {
 };
 
 export const NOMBRES_LUGAR: Record<Lugar, string> = { escalera: 'Peldaños', arbol: 'Árbol', agua: 'Orilla' };
+
+// --- Volar: F, o Espacio dos veces seguidas (como en los juegos de bloques). ---
+
+/** Milisegundos entre dos Espacios para que cuente como doble. */
+export const DOBLE_TOQUE = 320;
+
+export class DobleToque {
+	private ultimo = -Infinity;
+
+	/** Una pulsación en el instante `t` (ms). Devuelve true si con la anterior hace un doble toque. */
+	pulsar(t: number): boolean {
+		const doble = t - this.ultimo <= DOBLE_TOQUE;
+		this.ultimo = doble ? -Infinity : t;
+		return doble;
+	}
+}
