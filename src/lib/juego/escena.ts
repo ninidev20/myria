@@ -27,7 +27,7 @@ import { bajarAtuendo } from './vestuario';
 import { archivo } from '../rutas';
 import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamara, suavizarDistancia, TERCERA, type Persecucion, type Rumbo } from './camara';
 import type { Vista } from './preferencias';
-import { PERFILES, type Calidad, type Perfil } from './calidad';
+import { PERFILES, resolucion, type Calidad, type Perfil } from './calidad';
 import { ARCO_V2, arbolPara } from './modelos-v2';
 import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
 import { crearNubes, type Nubes } from './nubes';
@@ -47,8 +47,11 @@ export type Escena = {
 	actualizar(sectores: string[]): void;
 	dibujar(dt: number): void;
 	tamano(ancho: number, alto: number): void;
-	/** Cambia el perfil en vivo (el suavizado de bordes se aplica al volver a abrir). */
-	cambiarCalidad(calidad: Calidad): void;
+	/**
+	 * Cambia el perfil en vivo (el suavizado de bordes se aplica al volver a abrir). `escala`
+	 * multiplica la resolución (la calidad automática la baja si ni en bajo alcanza).
+	 */
+	cambiarCalidad(calidad: Calidad, escala?: number): void;
 	/** Se cumple cuando terminó la carga en segundo plano, aunque alguna etapa haya fallado. */
 	completa: Promise<void>;
 	/** Manzanitas, huecos y portal (solo en la isla del kit). */
@@ -106,8 +109,9 @@ const PIEDRAS: Record<string, string> = { 'piedra-crema': '#E1CAA4', 'piedra-cal
 
 const RAIZ_TRONCO = 0.102;
 
-export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false): Escena {
+export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false, escalaInicial = 1): Escena {
 	let perfil: Perfil = PERFILES[calidadInicial];
+	let escala = escalaInicial;
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: perfil.antialias, powerPreference: 'high-performance' });
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.NeutralToneMapping;
@@ -427,7 +431,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	let ancho = 1;
 	let alto = 1;
 	function aplicarPerfil() {
-		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, perfil.pixeles));
+		renderer.setPixelRatio(resolucion(window.devicePixelRatio || 1, ancho, alto, perfil, escala));
 		renderer.setSize(ancho, alto, false);
 		const conSombra = perfil.sombras > 0;
 		const cambiaSombra = renderer.shadowMap.enabled !== conSombra;
@@ -808,16 +812,25 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		tamano(nuevoAncho, nuevoAlto) {
 			ancho = nuevoAncho;
 			alto = nuevoAlto;
+			// La resolución depende del tamaño (tope de megapíxeles): se recalcula con él.
+			renderer.setPixelRatio(resolucion(window.devicePixelRatio || 1, ancho, alto, perfil, escala));
 			renderer.setSize(ancho, alto, false);
 			camara.aspect = ancho / Math.max(1, alto);
 			// Vista parecida a la del arte desde la aparición; en vertical se abre un poco más.
 			camara.fov = ancho < alto ? 74 : 62;
 			camara.updateProjectionMatrix();
 		},
-		cambiarCalidad(calidad) {
-			if (PERFILES[calidad] === perfil) return;
+		cambiarCalidad(calidad, nuevaEscala = 1) {
+			if (PERFILES[calidad] === perfil) {
+				if (nuevaEscala !== escala) {
+					escala = nuevaEscala;
+					aplicarPerfil();
+				}
+				return;
+			}
 			const antes = perfil.cesped;
 			perfil = PERFILES[calidad];
+			escala = nuevaEscala;
 			aplicarPerfil();
 			umbral?.opciones({ reducido, sencillo: perfil.cesped === 'bajo' });
 			// El césped cambia de redondez: se vuelven a mallar los sectores (es rápido, unos 60 ms la isla).

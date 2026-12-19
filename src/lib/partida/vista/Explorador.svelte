@@ -5,7 +5,8 @@
 	import { onMount, type Snippet } from 'svelte';
 	import type { Entrada, Partida } from '@myria/nucleo';
 	import type { Escena } from '#lib/juego/escena.ts';
-	import { calidadInicial, type Calidad } from '#lib/juego/calidad.ts';
+	import type { Calidad } from '#lib/juego/calidad.ts';
+	import { ControlCalidad, NOMBRE_CALIDAD } from '#lib/juego/equipo.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
 	import { GestoDerecho } from '#lib/juego/gesto.ts';
 	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
@@ -67,7 +68,10 @@
 	let pausa = $state(false);
 	let capturado = $state(false);
 	let sensibilidad = $state(1);
-	let calidad = $state<Calidad>('alto');
+	let calidad = $state<Calidad>('medio');
+	/** true = la elegida a mano; false = automática (se baja sola si no alcanza). */
+	let calidadFija = $state(false);
+	let control: ControlCalidad | undefined;
 	let perilla = $state({ x: 0, y: 0 });
 	let vista = $state<Vista>('primera');
 	let puntero = $state<Puntero>('fija');
@@ -105,10 +109,12 @@
 		(async () => {
 			if (!lienzo) return;
 			const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			calidad = calidadInicial(null, localStorage.getItem('myria.calidad'), tactil);
+			control = new ControlCalidad(tactil);
+			calidad = control.eleccion.calidad;
+			calidadFija = control.eleccion.fija;
 			try {
 				const { crearEscena } = await import('#lib/juego/escena.ts');
-				escena = crearEscena(lienzo, partida, calidad, reducido);
+				escena = crearEscena(lienzo, partida, calidad, reducido, control.eleccion.escala);
 			} catch {
 				estado = 'error';
 				return;
@@ -140,6 +146,14 @@
 					if (cambios.length) escena.actualizar(cambios);
 					alCuadro?.(dt, escena);
 					escena.dibujar(dt);
+					// Calidad automática: si no alcanzan los cuadros, baja un escalón (y lo recuerda).
+					if (!pausa && !document.hidden) {
+						const abajo = control?.cuadro(dt);
+						if (abajo) {
+							calidad = abajo.calidad;
+							escena.cambiarCalidad(abajo.calidad, abajo.escala);
+						}
+					}
 					if (partida.agachado !== agachado) agachado = partida.agachado;
 				}
 				cuadro = requestAnimationFrame(bucle);
@@ -244,14 +258,17 @@
 		dialogoPausa?.close();
 	}
 
-	function elegirCalidad(nueva: Calidad) {
-		calidad = nueva;
-		localStorage.setItem('myria.calidad', nueva);
-		escena?.cambiarCalidad(nueva);
+	function elegirCalidad(nueva: Calidad | 'auto') {
+		if (!control) return;
+		const e = control.elegir(nueva, tactil);
+		calidad = e.calidad;
+		calidadFija = e.fija;
+		escena?.cambiarCalidad(e.calidad, e.escala);
 	}
 
 	function alCerrarPausa() {
 		pausa = false;
+		control?.esperar();
 		localStorage.setItem('myria.sensibilidad', String(sensibilidad));
 	}
 
@@ -536,9 +553,13 @@
 		{/if}
 		<fieldset class="calidad">
 			<legend>Calidad de imagen</legend>
+			<label class="auto">
+				<input type="radio" name="calidad" value="auto" checked={!calidadFija} onchange={() => elegirCalidad('auto')} />
+				<span>Automática{calidadFija ? '' : ` (${NOMBRE_CALIDAD[calidad]})`}</span>
+			</label>
 			{#each [['bajo', 'Baja'], ['medio', 'Media'], ['alto', 'Alta']] as const as [valor, texto] (valor)}
 				<label>
-					<input type="radio" name="calidad" value={valor} checked={calidad === valor} onchange={() => elegirCalidad(valor)} />
+					<input type="radio" name="calidad" value={valor} checked={calidadFija && calidad === valor} onchange={() => elegirCalidad(valor)} />
 					<span>{texto}</span>
 				</label>
 			{/each}
@@ -860,9 +881,18 @@
 		padding: 0;
 	}
 
+	.calidad {
+		flex-wrap: wrap;
+	}
+
 	.calidad label {
 		flex: 1;
 		display: block;
+	}
+
+	/* «Automática (baja)» va en su propia fila, encima de las tres fijas. */
+	.calidad label.auto {
+		flex-basis: 100%;
 	}
 
 	.calidad input {
