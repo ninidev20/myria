@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { accionDe, avisoDe, entradaDe, mirarCon, PISTAS, vectorDePalanca } from './controles';
+import { accionDe, avisoDe, DOBLE_TOQUE, DobleToque, entradaDe, mirarCon, PISTAS, vectorDePalanca } from './controles';
 import { MANZANAS, type EstadoUmbral } from '@myria/nucleo';
 
 const quieta = { x: 0, y: 0 };
@@ -65,5 +65,20 @@ describe('acción y avisos del Umbral', () => {
 
 	test('hay una pista para cada sitio', () => {
 		for (const m of MANZANAS) expect(PISTAS[m].length).toBeGreaterThan(10);
+	});
+});
+
+describe('Espacio dos veces para volar', () => {
+	test('dos pulsaciones seguidas son doble; una tercera empieza de nuevo', () => {
+		const d = new DobleToque();
+		expect(d.pulsar(1000)).toBe(false);
+		expect(d.pulsar(1000 + DOBLE_TOQUE - 10)).toBe(true);
+		expect(d.pulsar(1000 + DOBLE_TOQUE + 50)).toBe(false);
+	});
+
+	test('separadas no cuentan', () => {
+		const d = new DobleToque();
+		d.pulsar(0);
+		expect(d.pulsar(DOBLE_TOQUE + 1)).toBe(false);
 	});
 });

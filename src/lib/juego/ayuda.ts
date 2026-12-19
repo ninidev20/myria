@@ -18,6 +18,8 @@ export type DatosAyuda = {
 	moverTactil?: LineaAyuda[];
 	/** En el celular se construye tocando la pantalla (tocar pone, mantener quita). */
 	tocarParaConstruir?: boolean;
+	/** Se puede volar (modo construir). */
+	volar?: boolean;
 };
 
 export const CLAVE_AYUDA = 'myria.ayuda-al-entrar';
@@ -40,6 +42,7 @@ export function lineasAyuda(d: DatosAyuda): LineaAyuda[] {
 			);
 		if (!d.moverTactil?.length && d.acciones.primario !== d.acciones.secundario)
 			l.push({ teclas: 'Botones grandes', texto: `${d.acciones.primario} y ${d.acciones.secundario}${d.tocarParaConstruir ? ' donde tocaste' : ''}` });
+		if (d.volar) l.push({ teclas: 'Botón ↑ dos veces', texto: 'Volar: ↑ sube y ↓ baja' });
 		if (!d.vistaFija) l.push({ teclas: 'Pausa', texto: 'Primera o tercera persona' });
 		return l;
 	}
@@ -50,6 +53,7 @@ export function lineasAyuda(d: DatosAyuda): LineaAyuda[] {
 				{ teclas: 'Espacio', texto: 'Saltar' },
 				{ teclas: 'Shift', texto: 'Agacharse: no te caes del borde' }
 			];
+	if (d.volar) l.push({ teclas: 'F o Espacio dos veces', texto: 'Volar: Espacio sube y Shift baja' });
 	if (!d.mover?.length) {
 		l.push({ teclas: 'Clic izquierdo', texto: d.acciones.primario }, { teclas: 'Clic derecho', texto: d.acciones.secundario });
 	}

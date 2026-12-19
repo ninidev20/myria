@@ -48,7 +48,12 @@ export type OpcionesPartida = {
 	armada?: Plantilla;
 	/** Si se puede poner o quitar en una celda; sin él, todo lo del área de la plantilla. */
 	permiso?: PermisoEdicion;
+	/** Se puede volar (modo construir). Sin esto, `alternarVuelo` no hace nada. */
+	vuelo?: boolean;
 };
+
+/** Cuánto por encima del área editable se puede subir volando. */
+export const TECHO_VUELO = 8;
 
 /** Resultado de tocar algo del Umbral. `cambio` dice si hay que guardar. */
 export type Toque = { id: IdUmbral; cambio: boolean; estado: EstadoUmbral };
@@ -84,6 +89,8 @@ export class Partida {
 	/** Rayo con el que se apunta (cámara en tercera persona o cursor libre); null = desde los ojos. */
 	rayo: Rayo | null = null;
 	permiso: PermisoEdicion | undefined;
+	/** Se puede volar en esta partida. */
+	puedeVolar: boolean;
 
 	private entrada: Entrada = { ...ENTRADA_QUIETA };
 	private sucios = new Set<string>();
@@ -93,6 +100,7 @@ export class Partida {
 		if (!crear) throw new PlantillaDesconocida(`Plantilla desconocida: ${opciones.plantilla}`);
 		this.plantilla = crear();
 		this.permiso = opciones.permiso;
+		this.puedeVolar = !!opciones.vuelo;
 		this.terreno = opciones.bloques ? decodificar(opciones.bloques) : this.plantilla.terreno;
 		this.jugador = { pos: { ...this.plantilla.inicio }, vel: { x: 0, y: 0, z: 0 }, enSuelo: false };
 		this.giro = this.plantilla.mirada;
@@ -114,6 +122,10 @@ export class Partida {
 		const mundo = { terreno: this.terreno, obstaculos: this.plantilla.obstaculos };
 		const antes = { ...this.jugador.pos };
 		avanzar(this.jugador, this.entrada, dt, mundo);
+		if (this.jugador.volando) {
+			const techo = this.plantilla.area.max.y + TECHO_VUELO;
+			if (this.jugador.pos.y > techo) this.jugador.pos.y = techo;
+		}
 		if (this.jugador.pos.y < this.plantilla.limiteCaida) this.volverAlInicio();
 		else if (this.umbral?.activo && !this.cruzoPortal && cruzaArco(antes, this.jugador.pos)) this.cruzoPortal = true;
 	}
@@ -123,6 +135,7 @@ export class Partida {
 		this.jugador.vel = { x: 0, y: 0, z: 0 };
 		this.jugador.enSuelo = false;
 		this.jugador.agachado = false;
+		this.jugador.volando = false;
 		this.giro = this.plantilla.mirada;
 		this.inclinacion = 0;
 		this.entrada.giro = this.giro;
@@ -131,6 +144,24 @@ export class Partida {
 
 	get agachado(): boolean {
 		return !!this.jugador.agachado;
+	}
+
+	get volando(): boolean {
+		return !!this.jugador.volando;
+	}
+
+	/** Empieza o deja de volar (si la partida lo permite). Devuelve si quedó volando. */
+	alternarVuelo(): boolean {
+		if (!this.puedeVolar) return false;
+		this.jugador.volando = !this.jugador.volando;
+		this.jugador.vel.y = 0;
+		if (this.jugador.volando) this.jugador.enSuelo = false;
+		return this.jugador.volando;
+	}
+
+	/** Deja de volar (p. ej. al terminar la ronda o al ir a la visita). */
+	aterrizar(): void {
+		this.jugador.volando = false;
 	}
 
 	ojos(): Vec3 {
