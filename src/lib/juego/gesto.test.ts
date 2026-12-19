@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { GestoDerecho, UMBRAL_ARRASTRE } from './gesto';
+import { GestoDedo, GestoDerecho, UMBRAL_ARRASTRE, UMBRAL_DEDO } from './gesto';
 
 describe('clic derecho con cursor libre', () => {
 	test('apretar no hace nada; soltar sin mover es la acción', () => {
@@ -33,5 +33,34 @@ describe('clic derecho con cursor libre', () => {
 
 	test('soltar sin haber empezado no hace nada', () => {
 		expect(new GestoDerecho().soltar()).toBeNull();
+	});
+});
+
+describe('construir con el dedo', () => {
+	test('tocar sin mover es poner; el temblor del dedo no cuenta como mirar', () => {
+		const g = new GestoDedo();
+		g.empezar(100, 100);
+		expect(g.mover(105, 104)).toBeNull();
+		expect(g.quieto).toBe(true);
+		expect(g.soltar()).toBe('toque');
+	});
+
+	test('arrastrar más del umbral mira, y ya no es toque ni toque largo', () => {
+		const g = new GestoDedo();
+		g.empezar(100, 100);
+		expect(g.mover(100 + UMBRAL_DEDO + 1, 100)).toEqual({ dx: UMBRAL_DEDO + 1, dy: 0 });
+		expect(g.quieto).toBe(false);
+		expect(g.soltar()).toBe('giro');
+	});
+
+	test('el toque largo hace una sola acción; después se puede seguir mirando', () => {
+		const g = new GestoDedo();
+		g.empezar(0, 0);
+		expect(g.quieto).toBe(true);
+		g.usar();
+		expect(g.quieto).toBe(false);
+		expect(g.mover(40, 0)).toEqual({ dx: 40, dy: 0 });
+		expect(g.soltar()).toBe('usado');
+		expect(g.soltar()).toBeNull();
 	});
 });

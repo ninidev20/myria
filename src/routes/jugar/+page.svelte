@@ -83,6 +83,8 @@
 	let agachado = $state(false);
 	let noCabe = $state('');
 	let tactil = $state(false);
+	/** Hay ratón (ver Explorador): se ofrecen el cursor libre y la mira fija aunque el equipo diga «táctil». */
+	let hayRaton = $state(false);
 	let ayudaAbierta = $state(false);
 	const gesto = new GestoDerecho();
 	const mirada = new MiradaCapturada();
@@ -128,6 +130,7 @@
 		vista = preferencias.vista;
 		puntero = preferencias.puntero;
 		tactil = matchMedia('(pointer: coarse)').matches;
+		hayRaton = !tactil || matchMedia('(any-pointer: fine)').matches;
 
 		let cerrado = false;
 		let cuadro = 0;
@@ -383,7 +386,7 @@
 
 	function cambiarPuntero(nuevo: Puntero) {
 		puntero = nuevo;
-		if (!tactil) avisar(avisoDeModo({ puntero: nuevo }));
+		if (hayRaton) avisar(avisoDeModo({ puntero: nuevo }));
 		gesto.cancelar();
 		escena?.apuntar(null);
 		if (nuevo === 'libre' && document.pointerLockElement) {
@@ -530,6 +533,7 @@
 	}
 
 	function alTocarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse') hayRaton = true;
 		if (pausa || mochila || ayudaAbierta) return;
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			seguirCursor(e);
@@ -554,6 +558,7 @@
 	}
 
 	function alArrastrarLienzo(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && !hayRaton) hayRaton = true;
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			if (pausa || mochila || ayudaAbierta) return;
 			const giro = gesto.mover(e.clientX, e.clientY);
@@ -639,7 +644,7 @@
 <svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
 <svelte:document onmousemove={alMoverRaton} />
 
-<main class="juego pantalla-de-juego" class:pausa class:libre={puntero === 'libre' && !tactil}>
+<main class="juego pantalla-de-juego" class:pausa class:libre={puntero === 'libre' && hayRaton}>
 	<canvas
 		bind:this={lienzo}
 		aria-label="Vista del mundo {nombre}"
@@ -908,7 +913,7 @@
 				</label>
 			{/each}
 		</fieldset>
-		{#if !tactil}
+		{#if hayRaton}
 			<fieldset class="calidad">
 				<legend>Puntero (C)</legend>
 				{#each [['fija', 'Mira fija'], ['libre', 'Cursor libre']] as const as [valor, texto] (valor)}

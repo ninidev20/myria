@@ -16,6 +16,8 @@ export type DatosAyuda = {
 	mover?: LineaAyuda[];
 	/** Lo mismo, para el celular. */
 	moverTactil?: LineaAyuda[];
+	/** En el celular se construye tocando la pantalla (tocar pone, mantener quita). */
+	tocarParaConstruir?: boolean;
 };
 
 export const CLAVE_AYUDA = 'myria.ayuda-al-entrar';
@@ -31,8 +33,13 @@ export function lineasAyuda(d: DatosAyuda): LineaAyuda[] {
 					{ teclas: 'Botón ↓', texto: 'Agacharse: no te caes del borde' },
 					{ teclas: 'Botón ↑', texto: 'Saltar' }
 				];
+		if (d.tocarParaConstruir)
+			l.push(
+				{ teclas: 'Toca un lugar', texto: `${d.acciones.secundario} ahí` },
+				{ teclas: 'Mantén el dedo', texto: d.acciones.primario }
+			);
 		if (!d.moverTactil?.length && d.acciones.primario !== d.acciones.secundario)
-			l.push({ teclas: 'Botones grandes', texto: `${d.acciones.primario} y ${d.acciones.secundario}` });
+			l.push({ teclas: 'Botones grandes', texto: `${d.acciones.primario} y ${d.acciones.secundario}${d.tocarParaConstruir ? ' donde tocaste' : ''}` });
 		if (!d.vistaFija) l.push({ teclas: 'Pausa', texto: 'Primera o tercera persona' });
 		return l;
 	}
