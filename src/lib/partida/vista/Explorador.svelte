@@ -8,7 +8,7 @@
 	import type { Calidad } from '#lib/juego/calidad.ts';
 	import { ControlCalidad, NOMBRE_CALIDAD } from '#lib/juego/equipo.ts';
 	import { entradaDe, mirarCon, vectorDePalanca, type Palanca } from '#lib/juego/controles.ts';
-	import { GestoDerecho } from '#lib/juego/gesto.ts';
+	import { GestoDedo, GestoDerecho, TOQUE_LARGO } from '#lib/juego/gesto.ts';
 	import { capturarRaton, GIRO_RATON, MiradaCapturada } from '#lib/juego/raton.ts';
 	import {
 		guardarPreferencias,
@@ -83,7 +83,17 @@
 	let relojAviso: ReturnType<typeof setTimeout> | undefined;
 	let agachado = $state(false);
 	let tactil = $state(false);
+	/**
+	 * Hay ratón. No basta con «no táctil»: una PC con pantalla táctil, o un Firefox en Linux con
+	 * tableta de dibujo, puede decir que su puntero es «grueso» y esconder el cursor libre. Con
+	 * cualquier puntero fino, o al primer movimiento de un ratón, se ofrecen las opciones de ratón.
+	 */
+	let hayRaton = $state(false);
+	/** El dedo apuntó a un lugar: el fantasma va ahí y la mira del centro se esconde. */
+	let apuntandoDedo = $state(false);
 	const gesto = new GestoDerecho();
+	const dedo = new GestoDedo();
+	let relojLargo: ReturnType<typeof setTimeout> | undefined;
 	const mirada = new MiradaCapturada();
 
 	let escena: Escena | undefined;
@@ -101,6 +111,7 @@
 		vista = preferencias.vista;
 		puntero = preferencias.puntero;
 		tactil = matchMedia('(pointer: coarse)').matches;
+		hayRaton = !tactil || matchMedia('(any-pointer: fine)').matches;
 
 		let cerrado = false;
 		let cuadro = 0;
@@ -196,6 +207,8 @@
 		dedoMirada = null;
 		dedoPalanca = null;
 		gesto.cancelar();
+		dedo.cancelar();
+		clearTimeout(relojLargo);
 	}
 
 	function guardarControles() {
@@ -222,7 +235,7 @@
 
 	function cambiarPuntero(nuevo: Puntero) {
 		puntero = nuevo;
-		if (!tactil) avisarModo(avisoDeModo({ puntero: nuevo }));
+		if (hayRaton) avisarModo(avisoDeModo({ puntero: nuevo }));
 		gesto.cancelar();
 		escena?.apuntar(null);
 		if (nuevo === 'libre' && document.pointerLockElement) {
@@ -326,11 +339,18 @@
 
 	function seguirCursor(e: PointerEvent) {
 		if (!lienzo || !escena) return;
+		if (e.pointerType !== 'mouse') apuntandoDedo = true;
 		const r = lienzo.getBoundingClientRect();
 		escena.apuntar({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 });
 	}
 
+	/** Un ratón de verdad se movió: aunque el equipo diga «táctil», se ofrece el cursor libre. */
+	function notarRaton(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && !hayRaton) hayRaton = true;
+	}
+
 	function alTocarLienzo(e: PointerEvent) {
+		notarRaton(e);
 		if (detenido()) return;
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			seguirCursor(e);
@@ -351,9 +371,22 @@
 		dedoMirada = e.pointerId;
 		ultimo = { x: e.clientX, y: e.clientY };
 		lienzo?.setPointerCapture(e.pointerId);
+		// Construir con el dedo: apunta donde tocó; tocar pone, mantener quieto quita.
+		if (construir) {
+			seguirCursor(e);
+			dedo.empezar(e.clientX, e.clientY);
+			clearTimeout(relojLargo);
+			relojLargo = setTimeout(() => {
+				if (!dedo.quieto || detenido()) return;
+				dedo.usar();
+				hacerPrimario();
+				navigator.vibrate?.(25);
+			}, TOQUE_LARGO);
+		}
 	}
 
 	function alArrastrarLienzo(e: PointerEvent) {
+		notarRaton(e);
 		if (e.pointerType === 'mouse' && puntero === 'libre') {
 			if (detenido()) return;
 			const giro = gesto.mover(e.clientX, e.clientY);
@@ -362,6 +395,12 @@
 			return;
 		}
 		if (e.pointerId !== dedoMirada) return;
+		if (dedo.activo) {
+			// Mientras el dedo casi no se mueve, todavía puede ser tocar o mantener.
+			const giro = dedo.mover(e.clientX, e.clientY);
+			if (giro) girar(giro.dx, giro.dy, 0.0065);
+			return;
+		}
 		girar(e.clientX - ultimo.x, e.clientY - ultimo.y, 0.0065);
 		ultimo = { x: e.clientX, y: e.clientY };
 	}
@@ -371,12 +410,20 @@
 			if (gesto.soltar() === 'accion') hacerSecundario();
 			return;
 		}
-		if (e.pointerId === dedoMirada) dedoMirada = null;
+		if (e.pointerId === dedoMirada) {
+			dedoMirada = null;
+			clearTimeout(relojLargo);
+			if (dedo.soltar() === 'toque') hacerSecundario();
+		}
 	}
 
 	function alCancelarLienzo(e: PointerEvent) {
 		if (e.pointerType === 'mouse') gesto.cancelar();
-		if (e.pointerId === dedoMirada) dedoMirada = null;
+		if (e.pointerId === dedoMirada) {
+			dedoMirada = null;
+			dedo.cancelar();
+			clearTimeout(relojLargo);
+		}
 	}
 
 	let dedoPalanca: number | null = null;
@@ -413,7 +460,7 @@
 <svelte:window onkeydown={alPulsar} onkeyup={alSoltar} onblur={soltarDedos} />
 <svelte:document onmousemove={alMoverRaton} />
 
-<main class="juego pantalla-de-juego" class:libre={puntero === 'libre' && !tactil}>
+<main class="juego pantalla-de-juego" class:libre={puntero === 'libre' && hayRaton} class:apuntando={apuntandoDedo && construir}>
 	<canvas
 		bind:this={lienzo}
 		aria-label="Vista de {titulo}"
@@ -440,6 +487,23 @@
 			<button type="button" class="menu controles" aria-label="Controles" aria-expanded={ayudaAbierta} onclick={abrirAyuda} disabled={quieto}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6M12 18h.01" /></svg>
 			</button>
+			{#if hayRaton && !mando}
+				<button
+					type="button"
+					class="menu puntero"
+					aria-label={puntero === 'libre' ? 'Cursor libre (C). Cambiar a mira fija' : 'Mira fija (C). Cambiar a cursor libre'}
+					aria-pressed={puntero === 'libre'}
+					title={puntero === 'libre' ? 'Cursor libre · C' : 'Mira fija · C'}
+					onclick={(e) => (cambiarPuntero(otroPuntero(puntero)), (e.currentTarget as HTMLElement).blur())}
+					disabled={quieto}
+				>
+					{#if puntero === 'libre'}
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l12 7-5.5 1.5L10 18z" /></svg>
+					{:else}
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></svg>
+					{/if}
+				</button>
+			{/if}
 			<button type="button" class="menu" aria-label="Pausa" aria-expanded={pausa} onclick={pausar} disabled={quieto}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
 			</button>
@@ -461,7 +525,7 @@
 					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario}, arrastra para girar <span>/</span> V · Vista <span>/</span> C · Mira fija
 				</p>
 			{:else if !capturado}
-				<p class="pista">WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Shift · Agacharse <span>/</span> Clic · Mirar</p>
+				<p class="pista">WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Clic · Mirar <span>/</span> C · Cursor libre</p>
 			{:else}
 				<p class="pista">
 					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario} <span>/</span> V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
@@ -513,7 +577,7 @@
 <AyudaControles
 	bind:abierta={ayudaAbierta}
 	listo={estado === 'jugando' && !quieto}
-	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra }}
+	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra, tocarParaConstruir: construir }}
 />
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>
@@ -537,7 +601,7 @@
 			{/each}
 		</fieldset>
 		{/if}
-		{#if !tactil}
+		{#if hayRaton}
 			<fieldset class="calidad">
 				<legend>Puntero (C)</legend>
 				{#each [['fija', 'Mira fija'], ['libre', 'Cursor libre']] as const as [valor, texto] (valor)}
@@ -705,7 +769,8 @@
 		cursor: crosshair;
 	}
 
-	.libre .mira {
+	.libre .mira,
+	.apuntando .mira {
 		display: none;
 	}
 

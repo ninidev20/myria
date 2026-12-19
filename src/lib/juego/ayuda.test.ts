@@ -22,6 +22,12 @@ describe('ayuda de controles', () => {
 		for (const x of l) expect(x.teclas).not.toMatch(/^(V|C|WASD|Shift|Esc)$/);
 		expect(teclas(l)).toContain('Palanca');
 	});
+	test('en un juego de construir, el celular enseña tocar para poner y mantener para quitar', () => {
+		const l = lineasAyuda({ tactil: true, acciones, tocarParaConstruir: true });
+		expect(l).toContainEqual({ teclas: 'Toca un lugar', texto: 'Poner ahí' });
+		expect(l).toContainEqual({ teclas: 'Mantén el dedo', texto: 'Quitar' });
+		expect(teclas(lineasAyuda({ tactil: true, acciones }))).not.toContain('Toca un lugar');
+	});
 	test('el aviso confirma el modo y dice cómo volver', () => {
 		expect(avisoDeModo({ vista: 'tercera' })).toContain('Tercera');
 		expect(avisoDeModo({ puntero: 'libre' })).toContain('C para volver');
