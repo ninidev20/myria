@@ -37,7 +37,7 @@
 	import AyudaControles from '#lib/juego/AyudaControles.svelte';
 	import { avisoDeModo } from '#lib/juego/ayuda.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
-	import { conProgreso, plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
+	import { conProgreso, esAventura, plantillaDe, type MundoGuardado } from '#lib/mundos/mundo.ts';
 
 	const RANURAS = MATERIALES.slice(0, 6);
 	const MOTIVOS: Partial<Record<Motivo, string>> = {
@@ -147,6 +147,7 @@
 				almacen = almacenIndexedDB();
 				mundo = (await almacen.listar()).find((m) => m.id === id);
 				if (!mundo) throw new Error('sin-mundo');
+				if (esAventura(mundo)) return void goto(pagina('/aventura', { mundo: mundo.id }), { replaceState: true });
 				nombre = mundo.nombre;
 				const bloques = await almacen.leerBloques(mundo.id);
 				partida = new Partida({ bloques, plantilla: plantillaDe(mundo), umbral: mundo.umbral, vuelo: true });

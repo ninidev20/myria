@@ -8,7 +8,7 @@ on:
     branches-ignore: [main, capturas]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: pruebas-${{ github.ref }}
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   pruebas:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: npm install --global bun@1.4.4
@@ -26,23 +26,58 @@ jobs:
       - run: bun run check
       - run: bun run build
       - run: bun run prueba:rutas
-      - run: bun run probar
+
+  # Cada grupo juega en su propio equipo: dibujar por software ocupa todo el procesador.
+  probador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        recorridos:
+          - isla dos
+          - aventura
+          - aventura-solar
+          - aventura-pelea
+          - aventura-puente
+          - aventura-390
+          - aventura-360 aventura-320
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global bun@1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run probar ${{ matrix.recorridos }}
+      - run: |
+          cd capturas/probador && mv informe.json "informe-$(echo '${{ matrix.recorridos }}' | tr ' ' '-').json"
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: probador
+          name: probador ${{ matrix.recorridos }}
           path: capturas/probador/
           retention-days: 14
-      - name: Capturas a la rama `capturas`
-        if: always()
-        run: |
-          ls capturas/probador/*.png >/dev/null 2>&1 || exit 0
+
+  capturas:
+    needs: probador
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: capturas/probador
+          merge-multiple: true
+      - run: |
           sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch -q origin capturas && git worktree add -q -B capturas ../fotos origin/capturas \
             || git worktree add -q --orphan -b capturas ../fotos
-          git -C ../fotos rm -rqf --ignore-unmatch . 
+          git -C ../fotos rm -rqf --ignore-unmatch .
           mogrify -format jpg -quality 72 -resize '1280x1280>' capturas/probador/*.png
-          cp capturas/probador/*.jpg capturas/probador/informe.json ../fotos/
+          cp capturas/probador/*.jpg capturas/probador/*.json ../fotos/
           cd ../fotos && git add -A && git commit -qm "Capturas de $GITHUB_REF_NAME ${GITHUB_SHA::7} [skip ci]" && git push -q origin capturas
