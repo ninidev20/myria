@@ -268,15 +268,20 @@ const comprar: Recorrido = {
 		await p.keyboard.press('Escape');
 		await p.getByRole('button', { name: 'Volver al pueblo' }).click();
 		await irAlSolar(p);
-		await p.mouse.move(640, 470);
-		await p.mouse.click(640, 470, { button: 'right' });
-		await p.waitForTimeout(600);
-		await p.keyboard.press('Digit2');
-		await p.mouse.click(760, 470, { button: 'right' });
+		await p.mouse.click(900, 440, { button: 'right' });
+		await esperarAviso(p, /Apunta más cerca/);
+		for (const [i, x] of [660, 860, 1060].entries()) {
+			await p.keyboard.press(`Digit${i + 2}`);
+			await p.mouse.click(x, 585, { button: 'right' });
+			await p.waitForTimeout(600);
+		}
 		await p.waitForTimeout(1500);
 		await captura(p, 'aventura-09-solar');
 		datos.bloquesPuestos = await bloquesGuardados(p);
 		exigir((datos.bloquesPuestos as number) > 0, 'poner un bloque en el solar no quedó guardado');
+		await p.reload();
+		await entrar(p);
+		exigir((await bloquesGuardados(p)) === datos.bloquesPuestos, 'al volver a abrir cambiaron los bloques del solar');
 		return datos;
 	}
 };

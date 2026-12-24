@@ -282,7 +282,7 @@
 
 	function poner() {
 		const p = partida.previa();
-		if (!p) return enSolar ? undefined : avisar(porQue('bloqueado', [0, 0, 0]));
+		if (!p) return avisar(enSolar ? 'Eso queda lejos. Apunta más cerca.' : porQue('bloqueado', [0, 0, 0]));
 		if (!p.valido) return avisar(porQue(p.motivo!, p.celda));
 		const [x, y, z] = p.celda;
 		editar(x, y, z, RANURAS[ranura].id);
