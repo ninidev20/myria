@@ -1,0 +1,9 @@
+{
+	"fecha": "2026-12-24T05:02:56.793Z",
+	"gpu": false,
+	"aventura-solar": {
+		"errores": [
+			"waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('p.aviso').filter({ hasText: /Solo puedes construir dentro de tu solar/ }) to be visible\n"
+		]
+	}
+}

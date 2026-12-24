@@ -1,0 +1,10 @@
+{
+	"fecha": "2026-12-24T05:02:27.653Z",
+	"gpu": false,
+	"aventura": {
+		"msHastaJugar": 1307,
+		"kbHastaJugar": 276,
+		"fps": 2,
+		"errores": []
+	}
+}
