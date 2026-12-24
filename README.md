@@ -8,7 +8,8 @@ Myria es una plataforma open source de [NiniDev20](https://ninidev20.dev) para c
 
 ## Isla Umbral (primer paseo jugable)
 
-- `/jugar?mundo=<id>` abre un mundo de Mis mundos. Cada mundo nuevo empieza como Isla Umbral (una isla de unos 28 × 24 bloques con tres alturas, un camino con escalones que no obliga a saltar, un arco al fondo, un árbol curvo y una cascada).
+- `/aventura?mundo=<id>` abre una aventura de Mis mundos: un pueblo con comerciante, un solar que se compra con cristales, el guardián del claro y un puente que reparar. Las reglas viven en `paquetes/nucleo/src/aventura/` y el plan en `docs/specs/mundo-principal.md`.
+- `/jugar?mundo=<id>` abre una isla para construir de Mis mundos. Empieza como Isla Umbral (una isla de unos 28 × 24 bloques con tres alturas, un camino con escalones que no obliga a saltar, un arco al fondo, un árbol curvo y una cascada).
 - Escritorio: WASD o flechas para caminar, clic para capturar el ratón y mirar, Espacio para saltar, 1–6 para el material, clic izquierdo quita y clic derecho pone. Esc suelta el ratón y abre la pausa.
 - Táctil: palanca a la izquierda para caminar, arrastrar sobre la vista para mirar, y botones de saltar, quitar y poner (todos de 44 px o más, sin taparse a 320, 360 y 390 px, en vertical y horizontal).
 - Los bloques se guardan solos en IndexedDB, junto al mundo, y viajan en el archivo `.myria` al exportar.
@@ -40,7 +41,7 @@ bun test         # pruebas del núcleo y de la app
 Pruebas en un navegador de verdad (sirven `build/` y buscan Chromium solas; `CHROMIUM=/ruta` para elegirlo):
 
 ```bash
-bun run build && bun run probar       # juega la isla y una partida de dos; capturas e informe en capturas/probador/
+bun run build && bun run probar       # juega la isla, una partida de dos y la aventura (escritorio y 390/360/320 px); capturas e informe en capturas/probador/
 GPU=1 bun run probar                  # con la tarjeta del equipo: solo así los FPS sirven de medida
 bun run prueba:navegador              # Isla Umbral a fondo
 ```
@@ -86,6 +87,7 @@ src/
   lib/partida/         partidas por enlace: conexiones (mismo equipo o WebRTC) y sesiones
 paquetes/nucleo/src/partidas/  mesa, ronda y protocolo de una partida, sin red ni pantalla
 senal/                 Worker de señalización (Cloudflare, aparte del sitio)
+  routes/aventura/     jugar una aventura (la pantalla está en lib/aventura/)
   routes/jugar/        jugar un mundo (Isla Umbral): HUD y controles
   lib/juego/           dibujo 3D (three.js, provisional), mallas por sector y controles
   lib/mundos/          Mis mundos: formato .myria y guardado en IndexedDB

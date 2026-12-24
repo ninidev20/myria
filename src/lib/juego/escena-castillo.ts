@@ -25,11 +25,11 @@ import {
 	type Suceso,
 	type TipoDuende
 } from '@myria/nucleo';
-import { archivo } from '../rutas';
 import { COLORES_AVATAR, crearAvatar } from './avatar';
 import { PERFILES, resolucion, type Calidad } from './calidad';
-import { ARTE_CASTILLO, ataqueDuende, clipHeroe, ORDEN_DE_CARGA, poseGuardian, RUTA_CASTILLO } from './castillo-arte';
+import { ARTE_CASTILLO, ataqueDuende, clipHeroe, ORDEN_DE_CARGA, poseGuardian } from './castillo-arte';
 import { crearEfectos, TONOS } from './efectos-castillo';
+import { anillo, animado, animar, animarEn, bajarGlb, bloqueGuardian, caja, franja, liberar, texturaMancha, type Animado } from './figuras-castillo';
 import { huesosGuardian, poseBarrido, reposar, type HuesosGuardian } from './guardian-barrido';
 
 export type EscenaCastillo = {
@@ -47,107 +47,12 @@ export const COLOR_AVISO = { prepara: '#f2b84b', golpe: '#ff6b5a', repone: '#7fe
 const COLOR_DUENDE: Record<TipoDuende, string> = { musgo: '#5f8f4e', arcilla: '#c0704a', pizarra: '#5d6a80' };
 const FONDO = '#251e35';
 
-async function bajarGlb(nombre: string, señal: AbortSignal): Promise<GLTF> {
-	const r = await fetch(archivo(`${RUTA_CASTILLO}/${nombre}`), { signal: señal });
-	if (!r.ok) throw new Error(`${nombre}: ${r.status}`);
-	const bytes = new Uint8Array(await r.arrayBuffer());
-	// El servidor puede entregarlo ya descomprimido (Content-Encoding); si no, se abre aquí.
-	const datos =
-		bytes[0] === 0x1f && bytes[1] === 0x8b
-			? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-			: bytes.buffer;
-	const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-	return new GLTFLoader().parseAsync(datos, '');
-}
-
-type Animado = { mixer: THREE.AnimationMixer; acciones: Map<string, THREE.AnimationAction>; actual: string | null };
-
-function animado(raiz: THREE.Object3D, clips: THREE.AnimationClip[]): Animado {
-	const mixer = new THREE.AnimationMixer(raiz);
-	const acciones = new Map<string, THREE.AnimationAction>();
-	for (const c of clips) acciones.set(c.name, mixer.clipAction(c));
-	return { mixer, acciones, actual: null };
-}
-
-/** Pone un clip: en bucle (`fraccion` null) o en un punto fijo, ajustado al tiempo de la partida. */
-function animar(a: Animado, clip: string, fraccion: number | null, dt: number) {
-	const accion = a.acciones.get(clip);
-	if (!accion) return;
-	const clave = clip + (fraccion === null ? '~' : '#');
-	if (a.actual !== clave) {
-		for (const [n, x] of a.acciones) if (n !== clip) x.stop();
-		accion.reset();
-		accion.setLoop(fraccion === null ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-		accion.clampWhenFinished = true;
-		accion.play();
-		a.actual = clave;
-	}
-	if (fraccion === null) a.mixer.update(dt);
-	else {
-		accion.time = Math.min(fraccion, 0.999) * accion.getClip().duration;
-		a.mixer.update(0);
-	}
-}
-
-/** Igual que `animar`, pero en un segundo fijo del clip (null = en bucle). */
-function animarEn(a: Animado, clip: string, segundo: number | null, dt: number) {
-	const dur = a.acciones.get(clip)?.getClip().duration ?? 1;
-	animar(a, clip, segundo === null ? null : segundo / dur, dt);
-}
-
-function liberar(o: THREE.Object3D) {
-	o.traverse((x) => {
-		const m = x as THREE.Mesh;
-		if (!m.isMesh) return;
-		m.geometry.dispose();
-		for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
-	});
-}
-
-function caja(ancho: number, alto: number, fondo: number, color: string, y: number, z = 0) {
-	const m = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, fondo), new THREE.MeshLambertMaterial({ color }));
-	m.position.set(0, y, z);
-	return m;
-}
-
 function bloqueDuende(tipo: TipoDuende) {
 	const g = new THREE.Group();
 	g.add(caja(0.55, 0.6, 0.42, COLOR_DUENDE[tipo], 0.4));
 	g.add(caja(0.46, 0.42, 0.42, COLOR_DUENDE[tipo], 0.92));
 	g.add(caja(0.3, 0.08, 0.05, '#1b1626', 0.98, 0.23)); // ojos al frente (+Z, como los GLB)
 	return g;
-}
-
-function bloqueGuardian() {
-	const g = new THREE.Group();
-	g.add(caja(1.1, 1.3, 0.7, '#4c4a63', 0.65));
-	g.add(caja(1.3, 1.0, 0.8, '#6b6f8a', 1.75));
-	g.add(caja(0.6, 0.6, 0.6, '#8f8099', 2.55));
-	g.add(caja(0.12, 1.6, 0.12, '#b6a6b9', 1.4, 0.6));
-	return g;
-}
-
-/** Sombra de mancha: barata y siempre debajo de los pies (dice dónde pisa cada quien). */
-function texturaMancha() {
-	const c = document.createElement('canvas');
-	c.width = c.height = 64;
-	const x = c.getContext('2d')!;
-	const g = x.createRadialGradient(32, 32, 4, 32, 32, 31);
-	g.addColorStop(0, 'rgba(10,6,20,0.55)');
-	g.addColorStop(1, 'rgba(10,6,20,0)');
-	x.fillStyle = g;
-	x.fillRect(0, 0, 64, 64);
-	return new THREE.CanvasTexture(c);
-}
-
-function anillo(interior: number, exterior: number, color: string, arco = Math.PI * 2, inicio = 0) {
-	const m = new THREE.Mesh(
-		new THREE.RingGeometry(interior, exterior, 64, 1, inicio, arco),
-		new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-	);
-	m.rotation.x = -Math.PI / 2;
-	m.renderOrder = 2;
-	return m;
 }
 
 /** El sello de vitral del pecho del guardián: rombos de colores alrededor de un núcleo. */
@@ -172,17 +77,6 @@ function selloDeVitral() {
 	);
 	g.add(halo);
 	return { g, piezas, halo };
-}
-
-/** Una franja plana en el piso, de largo 1 hacia +Z desde su origen (se escala). */
-function franja(color: string) {
-	const geo = new THREE.PlaneGeometry(1, 1);
-	geo.translate(0, 0.5, 0);
-	geo.rotateX(-Math.PI / 2);
-	geo.scale(1, 1, -1);
-	const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-	m.renderOrder = 1;
-	return m;
 }
 
 type Visual = {

@@ -27,8 +27,10 @@
 		partida: Partida;
 		titulo: string;
 		etiqueta: string;
-		/** Qué hacen el clic izquierdo y el derecho (para la ayuda en pantalla). */
+		/** Qué hacen el clic izquierdo y el derecho (para la ayuda en pantalla). El derecho puede ir vacío. */
 		acciones: { primario: string; secundario: string };
+		/** Lo mismo para la ayuda grande, si las acciones cambian según dónde se está. */
+		accionesAyuda?: { primario: string; secundario: string };
 		/** Muestra el bloque fantasma (juegos de construir). */
 		construir?: boolean;
 		primario: () => void;
@@ -36,7 +38,8 @@
 		/** Teclas propias del juego; devuelve true si la usó. */
 		alTecla?: (e: KeyboardEvent) => boolean;
 		alEscena?: (escena: Escena) => void;
-		alCuadro?: (dt: number, escena: Escena) => void;
+		/** `detenido`: hay una pausa, una ayuda o un panel encima (a solas, el mundo espera). */
+		alCuadro?: (dt: number, escena: Escena, detenido: boolean) => void;
 		/** Si la pantalla de arriba (sala, resultado) tapa el juego: no se mueve ni se apunta. */
 		quieto?: boolean;
 		/**
@@ -52,13 +55,14 @@
 		mover?: { pc: LineaAyuda[]; tactil: LineaAyuda[] };
 		/** Teclas propias del juego para la ayuda grande. */
 		extra?: LineaAyuda[];
+		extraTactil?: LineaAyuda[];
 		hud?: Snippet;
 		botones?: Snippet;
 		barra?: Snippet;
 		menu?: Snippet;
 	};
 
-	let { partida, titulo, etiqueta, acciones, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, vistaFija = false, mover: moverAyuda, extra, hud, botones, barra, menu }: Props = $props();
+	let { partida, titulo, etiqueta, acciones, accionesAyuda, construir = false, primario, secundario, alTecla, alEscena, alCuadro, quieto = false, mando, ayuda, vistaFija = false, mover: moverAyuda, extra, extraTactil, hud, botones, barra, menu }: Props = $props();
 
 	let lienzo = $state<HTMLCanvasElement>();
 	let dialogoPausa = $state<HTMLDialogElement>();
@@ -161,7 +165,7 @@
 					}
 					const cambios = partida.cambios();
 					if (cambios.length) escena.actualizar(cambios);
-					alCuadro?.(dt, escena);
+					alCuadro?.(dt, escena, detenido());
 					// Calidad automática: si no alcanzan los cuadros, baja un escalón (y lo recuerda).
 					// Va antes de dibujar: cambiar la resolución borra el lienzo y el cuadro saldría vacío.
 					if (!pausa && !document.hidden) {
@@ -551,13 +555,13 @@
 				<p class="pista">{ayuda}</p>
 			{:else if puntero === 'libre'}
 				<p class="pista">
-					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario}, arrastra para girar <span>/</span> V · Vista <span>/</span> C · Mira fija
+					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario ? `${acciones.secundario}, arrastra para girar` : 'Arrastra para girar'} <span>/</span> V · Vista <span>/</span> C · Mira fija
 				</p>
 			{:else if !capturado}
 				<p class="pista">WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Clic · Mirar <span>/</span> C · Cursor libre</p>
 			{:else}
 				<p class="pista">
-					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario} <span>/</span> V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
+					Clic izquierdo · {acciones.primario} <span>/</span> {#if acciones.secundario}Clic derecho · {acciones.secundario} <span>/</span>{/if} V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
 				</p>
 			{/if}
 
@@ -622,7 +626,7 @@
 <AyudaControles
 	bind:abierta={ayudaAbierta}
 	listo={estado === 'jugando' && !quieto}
-	datos={{ tactil, vistaFija, acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra, tocarParaConstruir: construir, volar: partida.puedeVolar && !mando }}
+	datos={{ tactil, vistaFija, acciones: accionesAyuda ?? acciones, mover: moverAyuda?.pc, moverTactil: moverAyuda?.tactil, extra, extraTactil, tocarParaConstruir: construir, volar: partida.puedeVolar && !mando }}
 />
 
 <dialog bind:this={dialogoPausa} aria-labelledby="pausa-titulo" onclose={alCerrarPausa}>

@@ -50,7 +50,7 @@
 
 	<p class="aviso-previa">
 		<span class="contenedor">
-			<strong>Vista previa.</strong> En Mis mundos ya puedes abrir un mundo y construir en Isla Umbral, la
+			<strong>Vista previa.</strong> En Mis mundos ya puedes jugar la aventura y construir en Isla Umbral, la
 			primera isla de prueba. Explorar, Mods y Galería muestran ejemplos.
 		</span>
 	</p>

@@ -217,3 +217,14 @@ export function puedeConstruir(e: EstadoAventura, mapa: MapaAventura, quien: IdJ
 			x >= min.x && x < max.x && y >= min.y && y < max.y && z >= min.z && z < max.z
 	);
 }
+
+/**
+ * Al abrir un mundo guardado: quita los recursos que ya volvieron y recorta las esperas imposibles
+ * (el archivo viene de un equipo con otro reloj, o a este se lo atrasaron), que si no dejarían un
+ * recurso agotado por años.
+ */
+export function ponerAlDia(e: EstadoAventura, mapa: MapaAventura, ahora: number): EstadoAventura {
+	const agotados: Record<string, number> = {};
+	for (const [id, vuelve] of Object.entries(e.agotados)) if (vuelve > ahora) agotados[id] = Math.min(vuelve, ahora + mapa.reaparicion);
+	return { ...e, agotados };
+}

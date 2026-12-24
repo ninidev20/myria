@@ -77,9 +77,22 @@ export type Escena = {
 	rotulos(lista: readonly Rotulo[]): void;
 	/** Banderas y minas paradas en el piso. */
 	piezas(lista: readonly Pieza[]): void;
+	/**
+	 * Suma lo propio de un mundo (el puente, el guardián, los cristales de la aventura) a esta misma
+	 * escena. Se dibuja con ella y se libera con ella.
+	 */
+	montar(crear: (padre: THREE.Scene, camara: THREE.PerspectiveCamera) => Montaje): void;
 	/** El avatar propio saluda (se ve en tercera persona; no viaja por la red). */
 	saludar(): void;
 	destruir(): void;
+};
+
+export type Montaje = {
+	/** Cada cuadro, con la cámara ya en su sitio. Puede devolver cuánto sacudirla. */
+	animar(t: number, dt: number, vista: Vista): THREE.Vector3 | void;
+	/** La calidad cambió: con `sencillo`, menos adorno. */
+	opciones?(o: { sencillo: boolean }): void;
+	dispose(): void;
 };
 
 export type Otro = { id: string; pos: Vec3; giro: number; agachado: boolean; color: number };
@@ -108,6 +121,13 @@ const LUZ = {
 const PIEDRAS: Record<string, string> = { 'piedra-crema': '#E1CAA4', 'piedra-calida': '#D3BE9B', 'piedra-natural': '#C6B590' };
 
 const RAIZ_TRONCO = 0.102;
+
+/** Hasta tantos sectores se mallan todos al abrir (la isla tiene ocho). */
+const SECTORES_DE_UNA = 16;
+/** En un mundo más grande, al abrir se mallan los que tienen su centro a esta distancia o menos. */
+const CERCA_AL_ABRIR = 16;
+/** El pasto más allá de estos metros no se dibuja: ya casi no se distingue y es lo que más pesa. */
+const PASTO_HASTA = { bajo: 20, medio: 32, alto: 40 } as const;
 
 export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false, escalaInicial = 1): Escena {
 	let perfil: Perfil = PERFILES[calidadInicial];
@@ -271,7 +291,36 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		if (mallas.length) sectores.set(clave, mallas);
 	}
 
-	for (const clave of partida.terreno.claves()) dibujarSector(clave);
+	// Un mundo grande no se malla de una vez: lo que rodea al jugador ya, y el resto en los cuadros
+	// siguientes, de cerca a lejos. Así se camina al instante aunque el pueblo tenga 80 m de largo.
+	const lejosDe = (clave: string) => {
+		const [sx, , sz] = clave.split(',').map(Number);
+		const { x, z } = partida.jugador.pos;
+		return Math.hypot((sx + 0.5) * LADO - x, (sz + 0.5) * LADO - z);
+	};
+	const deCercaALejos = (claves: string[]) => claves.map((c) => [lejosDe(c), c] as const).sort((a, b) => a[0] - b[0]);
+	let porMallar: string[] = [];
+	let porBrotar: string[] = [];
+	{
+		const orden = deCercaALejos(partida.terreno.claves());
+		const grande = orden.length > SECTORES_DE_UNA;
+		for (const [d, clave] of orden) if (!grande || d < CERCA_AL_ABRIR) dibujarSector(clave);
+		if (grande) porMallar = orden.filter(([d]) => d >= CERCA_AL_ABRIR).map(([, c]) => c);
+	}
+
+	/** Adelanta lo pendiente sin pasarse de unos milisegundos por cuadro (al menos uno, para terminar). */
+	function adelantar() {
+		const hasta = performance.now() + 5;
+		do {
+			const clave = porMallar.shift();
+			if (clave) dibujarSector(clave);
+			else {
+				const otra = porBrotar.shift();
+				if (!otra) return;
+				brotarSector(otra);
+			}
+		} while (performance.now() < hasta);
+	}
 
 	// --- Decorado ---
 	const decorado = new THREE.Group();
@@ -282,8 +331,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 	if (kit) {
 		sustitutos = agregarSustitutos(decorado, kit, piedras, guardar);
-		agua = agregarAgua(decorado, kit, guardar);
-		animar.push(agua.animar);
+		agua = kit.agua && agregarAgua(decorado, kit.agua, guardar);
+		if (agua) animar.push(agua.animar);
 	} else if (partida.plantilla.decorado.estilo === 'clasico') {
 		const clasico: DecoradoClasico = partida.plantilla.decorado;
 		agregarArbol(decorado, clasico, guardar);
@@ -327,7 +376,9 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	function sembrar() {
 		if (pastoDe === perfil) return;
 		pastoDe = perfil;
-		for (const clave of [...vegetacion.keys(), ...partida.terreno.claves()]) brotarSector(clave);
+		const todos = [...new Set([...vegetacion.keys(), ...partida.terreno.claves()])];
+		if (todos.length <= SECTORES_DE_UNA) for (const clave of todos) brotarSector(clave);
+		else porBrotar = deCercaALejos(todos).map(([, c]) => c);
 		if (nubes) {
 			escena.remove(nubes.objeto);
 			nubes.dispose();
@@ -554,7 +605,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		}
 		const piezas = new THREE.Group();
 		piezas.name = 'piezas';
-		for (const c of kit.colocaciones) for (const o of instancias(c, moldes)) piezas.add(o);
+		const sueltas = kit.colocaciones.flatMap((c) => instancias(c, moldes));
+		// Muchas losas iguales se dibujan de una vez; el árbol y el arco van sueltos porque después
+		// se cambian por sus modelos v2.
+		const juntas = sueltas.length > 60 ? sueltas.filter((o) => !['arbol', 'arco'].includes(o.userData.pieza as string)) : [];
+		for (const o of sueltas) if (!juntas.includes(o)) piezas.add(o);
+		for (const m of enInstancias(juntas)) piezas.add(m), guardar(m);
 		decorado.add(piezas);
 		piezasMontadas = piezas;
 		if (sustitutos) {
@@ -654,6 +710,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	// Los ojos siguen al cuerpo, pero suben suave al trepar un escalón.
 	let ojosY = partida.ojos().y;
 	let tiempo = 0;
+	let revisarPasto = 0;
+	const montajes: Montaje[] = [];
 
 	return {
 		completa,
@@ -727,6 +785,13 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		piezas(lista) {
 			tablero.piezas(lista);
 		},
+		montar(crear) {
+			// La cámara entra a la escena para poder colgarle cosas (lo que se lleva en la mano).
+			if (!camara.parent) escena.add(camara);
+			const m = crear(escena, camara);
+			m.opciones?.({ sencillo: perfil.cesped === 'bajo' });
+			montajes.push(m);
+		},
 		saludar() {
 			avatar.saludar();
 		},
@@ -740,6 +805,14 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		},
 		dibujar(dt) {
 			tiempo += dt;
+			if (porMallar.length || porBrotar.length) adelantar();
+			if (vegetacion.size > SECTORES_DE_UNA && (revisarPasto -= dt) <= 0) {
+				revisarPasto = 0.4;
+				for (const [clave, mallas] of vegetacion) {
+					const ver = lejosDe(clave) < PASTO_HASTA[perfil.cesped];
+					for (const m of mallas) m.visible = ver;
+				}
+			}
 			const ojos = partida.ojos();
 			ojosY = ojos.y - ojosY > 2 || ojosY - ojos.y > 0.01 ? ojos.y : ojosY + (ojos.y - ojosY) * Math.min(1, dt * 14);
 			camara.rotation.set(partida.inclinacion, partida.giro, 0);
@@ -806,6 +879,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			nubes?.animar(tiempo, camara);
 			for (const a of animar) a(tiempo);
 			umbral?.animar(tiempo, dt, camara);
+			for (const m of montajes) {
+				const sacude = m.animar(tiempo, dt, vistaActual);
+				if (sacude) camara.position.add(sacude);
+			}
 			if (motorFaro && !document.hidden) motorFaro.update(dt);
 			renderer.render(escena, camara);
 		},
@@ -833,13 +910,19 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			escala = nuevaEscala;
 			aplicarPerfil();
 			umbral?.opciones({ reducido, sencillo: perfil.cesped === 'bajo' });
+			for (const m of montajes) m.opciones?.({ sencillo: perfil.cesped === 'bajo' });
 			// El césped cambia de redondez: se vuelven a mallar los sectores (es rápido, unos 60 ms la isla).
-			if (perfil.cesped !== antes) for (const clave of [...sectores.keys()]) dibujarSector(clave);
+			if (perfil.cesped !== antes) {
+				const todos = deCercaALejos([...sectores.keys(), ...porMallar]).map(([, c]) => c);
+				if (todos.length <= SECTORES_DE_UNA) for (const clave of todos) dibujarSector(clave);
+				else porMallar = todos;
+			}
 			canvas.dataset.kit = 'cargando';
 			void asegurar();
 		},
 		destruir() {
 			cerrada = true;
+			for (const m of montajes) m.dispose();
 			umbral?.dispose();
 			avatar.dispose();
 			for (const a of ajenos.values()) a.dispose();
@@ -899,6 +982,29 @@ function instancias(c: Colocacion, moldes: Map<string, THREE.Object3D>): THREE.O
 	if (c.pieza.startsWith('borde-')) return [copia(c.y - alto + 0.004, 1, 1.006)];
 	// Arco, rocas y árbol se apoyan en su cota (las raíces del árbol ya entran en el suelo).
 	return [copia(c.y)];
+}
+
+/** Junta piezas iguales en una sola malla por geometría y material: cincuenta losas, un dibujo. */
+function enInstancias(objetos: readonly THREE.Object3D[]): THREE.InstancedMesh[] {
+	const grupos = new Map<string, { malla: THREE.Mesh; matrices: THREE.Matrix4[] }>();
+	for (const o of objetos) {
+		o.updateMatrixWorld(true);
+		o.traverse((x) => {
+			if (!(x instanceof THREE.Mesh)) return;
+			const clave = `${x.geometry.uuid}|${[x.material].flat().map((m: THREE.Material) => m.uuid)}`;
+			const g = grupos.get(clave) ?? { malla: x, matrices: [] as THREE.Matrix4[] };
+			g.matrices.push(x.matrixWorld.clone());
+			grupos.set(clave, g);
+		});
+	}
+	return [...grupos.values()].map(({ malla, matrices }) => {
+		const m = new THREE.InstancedMesh(malla.geometry, malla.material, matrices.length);
+		matrices.forEach((x, i) => m.setMatrixAt(i, x));
+		m.castShadow = malla.castShadow;
+		m.receiveShadow = malla.receiveShadow;
+		m.computeBoundingSphere();
+		return m;
+	});
 }
 
 /** Planta: dos planos cruzados con alpha test (también en la sombra) y normales hacia arriba. */
@@ -981,8 +1087,7 @@ function agregarSustitutos(destino: THREE.Group, kit: DecoradoKit, piedras: Map<
 }
 
 /** Cascada (plano vertical con la textura corriendo, sin simular fluidos) y la poza de su labio. */
-function agregarAgua(destino: THREE.Group, kit: DecoradoKit, guardar: Guardar) {
-	const { agua } = kit;
+function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']>, guardar: Guardar) {
 	const ancho = agua.x1 - agua.x0;
 	const alto = agua.arriba - agua.abajo;
 	const color = MATERIALES_KIT['agua-turquesa'].color;

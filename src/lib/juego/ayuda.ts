@@ -12,6 +12,8 @@ export type DatosAyuda = {
 	acciones: { primario: string; secundario: string };
 	/** Líneas propias de la experiencia (p. ej. «B · Mochila»). Van al final. */
 	extra?: LineaAyuda[];
+	/** Lo mismo, para el celular (sin nombrar teclas). */
+	extraTactil?: LineaAyuda[];
 	/** Para juegos con mando propio (un coche): reemplaza caminar, saltar, agacharse y los clics. */
 	mover?: LineaAyuda[];
 	/** Lo mismo, para el celular. */
@@ -43,6 +45,7 @@ export function lineasAyuda(d: DatosAyuda): LineaAyuda[] {
 		if (!d.moverTactil?.length && d.acciones.primario !== d.acciones.secundario)
 			l.push({ teclas: 'Botones grandes', texto: `${d.acciones.primario} y ${d.acciones.secundario}${d.tocarParaConstruir ? ' donde tocaste' : ''}` });
 		if (d.volar) l.push({ teclas: 'Botón ↑ dos veces', texto: 'Volar: ↑ sube y ↓ baja' });
+		l.push(...(d.extraTactil ?? []));
 		if (!d.vistaFija) l.push({ teclas: 'Pausa', texto: 'Primera o tercera persona' });
 		return l;
 	}

@@ -7,13 +7,15 @@
 	import Portada from '#lib/app/Portada.svelte';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
 	import { cuandoSeEdito } from '#lib/mundos/fechas.ts';
+	import { descargarMundo } from '#lib/mundos/descargar.ts';
+	import { guardarApodo, idDeJugador, leerApodo } from '#lib/mundos/jugador.ts';
 	import {
-		aArchivo,
+		crearAventura,
 		crearMundo,
 		desdeArchivo,
 		ErrorDeArchivo,
+		esAventura,
 		LARGO_MAXIMO,
-		nombreDeArchivo,
 		renombrarMundo,
 		type MundoGuardado
 	} from '#lib/mundos/mundo.ts';
@@ -33,6 +35,9 @@
 	let archivoInput = $state<HTMLInputElement>();
 
 	let nombreNuevo = $state('');
+	let tipoNuevo = $state<'aventura' | 'isla'>('aventura');
+	let apodo = $state('');
+	const LARGO_APODO = 20;
 	let enEdicion = $state<MundoGuardado | null>(null);
 	let nombreEditado = $state('');
 
@@ -84,17 +89,45 @@
 		}
 	}
 
+	const NOMBRE = { aventura: 'Mi aventura', isla: 'Mundo nuevo' };
+	/** Cada clase de mundo se juega en su pantalla. */
+	const enlaceDe = (mundo: MundoGuardado) => pagina(esAventura(mundo) ? '/aventura' : '/jugar', { mundo: mundo.id });
+
 	function abrirCrear() {
-		nombreNuevo = 'Mundo nuevo';
+		tipoNuevo = 'aventura';
+		nombreNuevo = NOMBRE.aventura;
+		apodo = leerApodo(localStorage);
 		dialogoCrear?.showModal();
 	}
 
 	async function crear(e: SubmitEvent) {
 		e.preventDefault();
 		if (!nombreNuevo.trim()) return;
-		const mundo = crearMundo(nombreNuevo, { ahora: Date.now(), id: nuevoId() });
+		const opciones = { ahora: Date.now(), id: nuevoId() };
+		if (tipoNuevo === 'aventura') return empezarAventura(opciones);
+		const mundo = crearMundo(nombreNuevo, opciones);
 		dialogoCrear?.close();
 		await guardar(mundo, `Creaste «${mundo.nombre}».`);
+	}
+
+	/** Una aventura se crea y se abre de una vez: para eso se crea. */
+	async function empezarAventura(opciones: { ahora: number; id: string }) {
+		if (!almacen || !apodo.trim()) return;
+		const mundo = crearAventura(nombreNuevo, { id: idDeJugador(localStorage), apodo }, opciones);
+		guardarApodo(localStorage, apodo.trim());
+		dialogoCrear?.close();
+		try {
+			await almacen.guardar(mundo);
+			await goto(enlaceDe(mundo));
+		} catch {
+			mensaje = 'No se pudo guardar. Revisa si el navegador tiene espacio o permite guardar datos.';
+		}
+	}
+
+	/** Cambia de clase de mundo sin pisar un nombre que ya se escribió. */
+	function elegirTipo(tipo: 'aventura' | 'isla') {
+		if (nombreNuevo === NOMBRE[tipoNuevo]) nombreNuevo = NOMBRE[tipo];
+		tipoNuevo = tipo;
 	}
 
 	function pedirRenombrar(mundo: MundoGuardado) {
@@ -106,26 +139,26 @@
 	async function renombrar(e: SubmitEvent) {
 		e.preventDefault();
 		if (!enEdicion || !nombreEditado.trim()) return;
-		const mundo = renombrarMundo(enEdicion, nombreEditado, Date.now());
+		const mundo = renombrarMundo(await alDia(enEdicion), nombreEditado, Date.now());
 		dialogoRenombrar?.close();
 		await guardar(mundo, `Ahora se llama «${mundo.nombre}».`);
+	}
+
+	/** El mundo como está guardado ahora: pudo jugarse en otra pestaña después de abrir esta lista. */
+	async function alDia(mundo: MundoGuardado): Promise<MundoGuardado> {
+		return (await almacen?.listar().catch(() => []))?.find((m) => m.id === mundo.id) ?? mundo;
 	}
 
 	async function exportar(mundo: MundoGuardado) {
 		let bloques: Uint8Array | undefined;
 		try {
+			mundo = await alDia(mundo);
 			bloques = await almacen?.leerBloques(mundo.id);
 		} catch {
 			mensaje = `No se pudieron leer los bloques de «${mundo.nombre}».`;
 			return;
 		}
-		const archivo = new Blob([aArchivo(mundo, bloques)], { type: 'application/json' });
-		const enlace = document.createElement('a');
-		enlace.href = URL.createObjectURL(archivo);
-		enlace.download = nombreDeArchivo(mundo.nombre);
-		enlace.click();
-		setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
-		mensaje = `Se descargó «${enlace.download}». Puedes pasarlo a otro equipo e importarlo allí.`;
+		mensaje = `Se descargó «${descargarMundo(mundo, bloques)}». Puedes pasarlo a otro equipo e importarlo allí.`;
 	}
 
 	function pedirBorrar(mundo: MundoGuardado) {
@@ -229,11 +262,14 @@
 	{:else if mundos.length === 0}
 		<div class="vacio">
 			<p>Todavía no tienes mundos en este dispositivo.</p>
-			<p>Crea uno nuevo, importa un archivo <code>.myria</code> o prueba la primera isla.</p>
-			<button type="button" class="boton primario probar" onclick={probarIsla}>Probar Isla Umbral</button>
+			<p>Empieza una aventura, importa un archivo <code>.myria</code> o construye libre en la primera isla.</p>
+			<div class="opciones-vacio">
+				<button type="button" class="boton primario" onclick={abrirCrear}>Empezar una aventura</button>
+				<button type="button" class="boton" onclick={probarIsla}>Probar Isla Umbral</button>
+			</div>
 		</div>
 	{:else}
-		<p class="nota">Cada mundo nuevo empieza como Isla Umbral. Tus cambios se guardan en este dispositivo.</p>
+		<p class="nota">Tus cambios se guardan solos en este dispositivo. Exporta un mundo para llevártelo a otro equipo.</p>
 		<ul class="lista">
 			{#each mundos as mundo (mundo.id)}
 				{@const menuId = `menu-${mundo.id}`}
@@ -242,6 +278,7 @@
 					<div class="miniatura"><Escena semilla={mundo.id} tema={temaDe(mundo.id)} /></div>
 					<div class="nombre">
 						<h2>{mundo.nombre}</h2>
+						<p class="credito">{esAventura(mundo) ? 'Aventura' : 'Isla para construir'}</p>
 						{#if mundo.origen}
 							<p class="credito">
 								Copia de «{mundo.origen.nombre}»{#if mundo.origen.autor}, de {mundo.origen.autor}{/if}
@@ -254,7 +291,7 @@
 						<span class="editado">{cuandoSeEdito(mundo.editado, ahora)}</span>
 					</div>
 					<div class="acciones-fila">
-						<a class="boton primario chico" href={pagina('/jugar', { mundo: mundo.id })} aria-label="Abrir {mundo.nombre}">Abrir</a>
+						<a class="boton primario chico" href={enlaceDe(mundo)} aria-label="Abrir {mundo.nombre}">Abrir</a>
 						<button
 							id={botonId}
 							type="button"
@@ -313,15 +350,32 @@
 <dialog bind:this={dialogoCrear} closedby="any" aria-labelledby="crear-titulo">
 	<form class="cuerpo" onsubmit={crear}>
 		<h1 id="crear-titulo">Crear mundo</h1>
+		<fieldset class="tipos">
+			<legend class="sr-only">Qué clase de mundo</legend>
+			<label>
+				<input type="radio" name="tipo" checked={tipoNuevo === 'aventura'} onchange={() => elegirTipo('aventura')} />
+				<span><b>Aventura</b> Un pueblo, un guardián y un puente roto.</span>
+			</label>
+			<label>
+				<input type="radio" name="tipo" checked={tipoNuevo === 'isla'} onchange={() => elegirTipo('isla')} />
+				<span><b>Isla para construir</b> Vuela y pon bloques donde quieras.</span>
+			</label>
+		</fieldset>
 		<label class="campo">
 			Nombre del mundo
-			<!-- svelte-ignore a11y_autofocus -->
-			<input bind:value={nombreNuevo} required maxlength={LARGO_MAXIMO} autocomplete="off" autofocus />
+			<input bind:value={nombreNuevo} required maxlength={LARGO_MAXIMO} autocomplete="off" />
 		</label>
+		{#if tipoNuevo === 'aventura'}
+			<label class="campo">
+				Tu apodo
+				<!-- svelte-ignore a11y_autofocus -->
+				<input bind:value={apodo} required maxlength={LARGO_APODO} autocomplete="nickname" placeholder="Así saldrás en la placa" autofocus />
+			</label>
+		{/if}
 		<p class="nota">Se guarda solo en este dispositivo. Nada sale de tu navegador.</p>
 		<div class="acciones">
 			<button type="button" class="boton" onclick={() => dialogoCrear?.close()}>Cancelar</button>
-			<button class="boton primario">Crear</button>
+			<button class="boton primario">{tipoNuevo === 'aventura' ? 'Empezar' : 'Crear'}</button>
 		</div>
 	</form>
 </dialog>
@@ -542,8 +596,48 @@
 		color: var(--crema);
 	}
 
-	.probar {
-		margin-top: 0.75rem;
+	.opciones-vacio {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.75rem;
+		margin-top: 1rem;
+	}
+
+	.tipos {
+		display: grid;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.tipos label {
+		display: flex;
+		gap: 0.75rem;
+		align-items: start;
+		padding: 0.75rem 0.9rem;
+		border-radius: 14px;
+		border: 2px solid var(--borde);
+		cursor: pointer;
+	}
+
+	.tipos label:has(:checked) {
+		border-color: var(--mostaza);
+		background: rgb(244 184 28 / 0.08);
+	}
+
+	.tipos input {
+		flex: none;
+		width: 1.2rem;
+		height: 1.2rem;
+		margin-top: 0.15rem;
+		accent-color: var(--mostaza);
+	}
+
+	.tipos b {
+		display: block;
+		color: var(--crema);
 	}
 
 	@media (max-width: 860px) {

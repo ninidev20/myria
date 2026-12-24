@@ -14,8 +14,15 @@ Marcas: **[Ricardo]** es decisión suya. **[Propuesta]** es mía o de Arais y é
 |---|---|
 | T1 Probador con navegador real | Hecho: `bun run probar` |
 | T2 Mundo con varios jugadores | Hecho: `paquetes/nucleo/src/aventura/` |
-| **T3 Guardado de `aventura`** | **Sigue aquí** |
-| T4 a T14 | Pendientes |
+| T3 Guardado de `aventura` | Hecho: `aventura/guardado.ts` y el archivo `.myria` |
+| T4 Pueblo y camino | Hecho: `aventura/mapa.ts` y `/aventura`, desde Mis mundos |
+| T5 Recurso, comerciante y solar | Hecho |
+| T6 Guardián y puente | Hecho: `aventura/pelea.ts`, sin magia |
+| T7 Placa y libro | Hecho |
+| **Parada 1** | **Sigue aquí: Ricardo juega 20 minutos a solas** |
+| T8 a T14 | Pendientes |
+
+Los números que se ajustan jugando (precios, vida, avisos, cuánto tarda un cristal en volver) están todos en `paquetes/nucleo/src/aventura/valores.ts`.
 
 Antes de dar un ticket por bueno: pruebas, `bun run check`, `bun run build` **leyendo su salida**, `bun run probar`, y mirar las capturas de `capturas/probador/`. `probar` usa lo último que compiló bien: si el build falla, prueba la versión vieja sin avisar.
 

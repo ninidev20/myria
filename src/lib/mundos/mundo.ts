@@ -6,8 +6,25 @@
 // primera, así nada de lo ya guardado cambia. Un archivo de versión 0 (sin bloques) se abre como la
 // isla recién hecha. El progreso de «Despierta el Umbral» (`umbral`) es opcional y lleva su propia
 // versión: sin él, el estado inicial; se copia tal cual al exportar e importar, aunque sea de una
-// versión más nueva, para no perderlo. Las reglas y los mods llegan con el ticket #10 y los mods de la fase 0.
-import { aBase64, decodificar, desdeBase64, ErrorDeTerreno, PLANTILLA_NUEVA, PLANTILLAS } from '@myria/nucleo';
+// versión más nueva, para no perderlo. Un mundo de aventura ('aventura-v1') lleva además su estado
+// (`aventura`: saldos, solares, historia y qué personaje es el tuyo), también con versión propia. Ese
+// no se descarta si viene dañado o de una versión más nueva: el archivo se rechaza y lo dice, porque
+// abrirlo sin él sería perder lo ganado. No hizo falta subir la versión del archivo: un Myria anterior
+// no conoce esa plantilla y ya lo rechaza. Las reglas y los mods llegan con el ticket #10 y los mods de la fase 0.
+import {
+	aBase64,
+	apodoLimpio,
+	aventuraNueva,
+	CLAVE_AVENTURA,
+	decodificar,
+	desdeBase64,
+	entrarAventura,
+	ErrorDeTerreno,
+	leerAventura,
+	PLANTILLA_NUEVA,
+	PLANTILLAS,
+	type AventuraGuardada
+} from '@myria/nucleo';
 
 export const FORMATO = 'myria.mundo';
 export const VERSION = 1;
@@ -28,9 +45,13 @@ export type MundoGuardado = {
 	plantilla?: string;
 	/** Progreso de las manzanitas ({ v, ... }); se guarda y se copia sin tocar lo que no se entiende. */
 	umbral?: Record<string, unknown>;
+	/** Solo en los mundos de aventura: su estado y qué personaje lleva quien lo tiene. */
+	aventura?: AventuraGuardada;
 };
 
 export const plantillaDe = (mundo: MundoGuardado) => mundo.plantilla ?? PLANTILLA_ANTERIOR;
+
+export const esAventura = (mundo: MundoGuardado) => plantillaDe(mundo) === CLAVE_AVENTURA;
 
 type Opciones = { ahora: number; id: string };
 
@@ -44,6 +65,17 @@ export function limpiarNombre(nombre: string): string {
 
 export function crearMundo(nombre: string, { ahora, id }: Opciones): MundoGuardado {
 	return { id, nombre: limpiarNombre(nombre), creado: ahora, editado: ahora, plantilla: PLANTILLA_NUEVA };
+}
+
+/** Un mundo de aventura propio, con su primer habitante ya adentro. */
+export function crearAventura(nombre: string, jugador: { id: string; apodo: string }, opciones: Opciones): MundoGuardado {
+	const estado = entrarAventura(aventuraNueva(), jugador.id, apodoLimpio(jugador.apodo));
+	return { ...crearMundo(nombre, opciones), plantilla: CLAVE_AVENTURA, aventura: { estado, personaje: jugador.id } };
+}
+
+/** El mismo mundo con la aventura como va ahora. Se guarda junto con los bloques, en una sola escritura. */
+export function conAventura(mundo: MundoGuardado, aventura: AventuraGuardada): MundoGuardado {
+	return { ...mundo, aventura };
 }
 
 export function renombrarMundo(mundo: MundoGuardado, nombre: string, ahora: number): MundoGuardado {
@@ -60,6 +92,7 @@ type Archivo = {
 	/** Bloques del mundo (formato del núcleo), en base64. Sin ellos, la plantilla tal cual. */
 	bloques?: string;
 	umbral?: Record<string, unknown>;
+	aventura?: AventuraGuardada;
 };
 
 export function aArchivo(mundo: MundoGuardado, bloques?: Uint8Array): string {
@@ -67,6 +100,7 @@ export function aArchivo(mundo: MundoGuardado, bloques?: Uint8Array): string {
 	if (mundo.origen) archivo.origen = mundo.origen;
 	archivo.plantilla = plantillaDe(mundo);
 	if (mundo.umbral) archivo.umbral = mundo.umbral;
+	if (mundo.aventura) archivo.aventura = mundo.aventura;
 	if (bloques) archivo.bloques = aBase64(bloques);
 	return JSON.stringify(archivo, null, 2) + '\n';
 }
@@ -113,6 +147,16 @@ export function desdeArchivo(texto: string, { ahora, id }: Opciones): MundoAbier
 	const mundo: MundoGuardado = { id, nombre, creado: ahora, editado: ahora, origen, plantilla };
 	const umbral = leerProgreso(datos.umbral);
 	if (umbral) mundo.umbral = umbral;
+	if (esAventura(mundo)) {
+		const leida = leerAventura(datos.aventura);
+		if (!leida.ok)
+			throw new ErrorDeArchivo(
+				leida.motivo === 'nueva'
+					? 'Esa aventura se guardó con una versión de Myria más nueva que esta.'
+					: 'La aventura de ese mundo está dañada.'
+			);
+		mundo.aventura = leida.aventura;
+	}
 	return bloques ? { mundo, bloques } : { mundo };
 }
 

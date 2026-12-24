@@ -1,5 +1,6 @@
 // La partida: la única puerta del núcleo. La web la usa para mover al jugador, apuntar,
 // poner y quitar bloques y guardar; el dibujo solo lee su estado y nunca decide reglas.
+import { aventuraV1, CLAVE_AVENTURA } from './aventura/mapa';
 import { esMaterial } from './bloques';
 import { cajaDeCelda, seTocan, type Vec3 } from './caja';
 import { codificar, decodificar } from './codigo';
@@ -60,7 +61,8 @@ export type Toque = { id: IdUmbral; cambio: boolean; estado: EstadoUmbral };
 
 export const PLANTILLAS: Record<string, () => Plantilla> = {
 	'isla-umbral': islaUmbral,
-	[CLAVE_KIT]: islaUmbralKit
+	[CLAVE_KIT]: islaUmbralKit,
+	[CLAVE_AVENTURA]: aventuraV1
 };
 
 /** La plantilla con la que empiezan los mundos nuevos. */
@@ -130,7 +132,13 @@ export class Partida {
 		else if (this.umbral?.activo && !this.cruzoPortal && cruzaArco(antes, this.jugador.pos)) this.cruzoPortal = true;
 	}
 
+	/** Un empujón de `dura` segundos en esa dirección (m/s al empezar). */
+	impulsar(x: number, z: number, dura: number): void {
+		this.jugador.impulso = { x, z, en: 0, dura };
+	}
+
 	volverAlInicio(): void {
+		this.jugador.impulso = undefined;
 		this.jugador.pos = { ...this.plantilla.inicio };
 		this.jugador.vel = { x: 0, y: 0, z: 0 };
 		this.jugador.enSuelo = false;
@@ -288,6 +296,11 @@ export class Partida {
 
 	private cambiar(x: number, y: number, z: number, valor: number) {
 		this.terreno.poner(x, y, z, valor);
+		this.ensuciar(x, y, z);
+	}
+
+	/** Marca para volver a dibujar una celda que cambió otro que comparte este terreno. */
+	ensuciar(x: number, y: number, z: number) {
 		// Los sectores de la celda y de sus 26 vecinas: el césped con volumen se redondea
 		// según las celdas de alrededor, diagonales incluidas, y cada cubo muestra u oculta caras.
 		for (let dx = -1; dx <= 1; dx++)
