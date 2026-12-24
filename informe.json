@@ -1,0 +1,14 @@
+{
+	"fecha": "2026-12-24T04:44:47.074Z",
+	"gpu": false,
+	"isla": {
+		"msHastaJugar": 743,
+		"kbHastaJugar": 253,
+		"fps": 5,
+		"errores": []
+	},
+	"dos": {
+		"jugadores": 2,
+		"errores": []
+	}
+}
