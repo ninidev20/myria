@@ -298,6 +298,11 @@ const pelea: Recorrido = {
 		await seguirFlecha(p, (v) => !!v.pelea, 'el claro');
 		await p.waitForTimeout(300);
 		await captura(p, 'aventura-10-claro');
+		// En tercera persona también se tiene que ver la espada y el guardián.
+		await p.keyboard.press('KeyV');
+		await p.waitForTimeout(900);
+		await captura(p, 'aventura-10-tercera');
+		await p.keyboard.press('KeyV');
 		await p.evaluate(pilotoDePelea);
 		const fin = Date.now() + 6 * 60_000;
 		let fotos = 0;
