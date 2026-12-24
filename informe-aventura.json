@@ -1,13 +1,13 @@
 {
-	"fecha": "2026-12-24T05:07:43.064Z",
+	"fecha": "2026-12-24T05:11:24.021Z",
 	"gpu": false,
 	"aventura": {
-		"msHastaJugar": 1108,
+		"msHastaJugar": 1000,
 		"kbHastaJugar": 276,
-		"fps": 2,
+		"fps": 3,
 		"porCuadro": {
-			"dibujos": 312,
-			"milesDeTriangulos": 203
+			"dibujos": 311,
+			"milesDeTriangulos": 199
 		},
 		"errores": []
 	}
