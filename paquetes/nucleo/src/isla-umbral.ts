@@ -51,8 +51,8 @@ export type DecoradoClasico = {
 export type DecoradoKit = {
 	estilo: 'kit';
 	colocaciones: readonly Colocacion[];
-	/** Cascada (plano vertical que mira al sur) y la poza de su labio. */
-	agua: typeof AGUA;
+	/** Cascada (plano vertical que mira al sur) y la poza de su labio, si las hay. */
+	agua?: typeof AGUA;
 	/** Celdas cuya cara de arriba queda tapada por una losa, un peldaño o la poza ("x,y,z"). */
 	tapadas: ReadonlySet<string>;
 };
