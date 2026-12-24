@@ -1,9 +1,8 @@
 {
-	"fecha": "2026-12-24T05:17:13.079Z",
+	"fecha": "2026-12-24T05:20:18.847Z",
 	"gpu": false,
 	"aventura-solar": {
-		"errores": [
-			"poner un bloque en el solar no quedó guardado"
-		]
+		"bloquesPuestos": 2,
+		"errores": []
 	}
 }
