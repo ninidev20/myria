@@ -139,14 +139,20 @@
 	async function renombrar(e: SubmitEvent) {
 		e.preventDefault();
 		if (!enEdicion || !nombreEditado.trim()) return;
-		const mundo = renombrarMundo(enEdicion, nombreEditado, Date.now());
+		const mundo = renombrarMundo(await alDia(enEdicion), nombreEditado, Date.now());
 		dialogoRenombrar?.close();
 		await guardar(mundo, `Ahora se llama «${mundo.nombre}».`);
+	}
+
+	/** El mundo como está guardado ahora: pudo jugarse en otra pestaña después de abrir esta lista. */
+	async function alDia(mundo: MundoGuardado): Promise<MundoGuardado> {
+		return (await almacen?.listar().catch(() => []))?.find((m) => m.id === mundo.id) ?? mundo;
 	}
 
 	async function exportar(mundo: MundoGuardado) {
 		let bloques: Uint8Array | undefined;
 		try {
+			mundo = await alDia(mundo);
 			bloques = await almacen?.leerBloques(mundo.id);
 		} catch {
 			mensaje = `No se pudieron leer los bloques de «${mundo.nombre}».`;

@@ -418,7 +418,6 @@ async function bloquesGuardados(p: Page): Promise<number> {
 	]);
 	const ruta = `${SALIDA}/../aventura.myria`;
 	await descarga.saveAs(ruta);
-	await p.getByRole('button', { name: 'Continuar' }).click();
 	const { desdeArchivo } = await import('../src/lib/mundos/mundo');
 	const { Partida } = await import('@myria/nucleo');
 	const { mundo, bloques } = desdeArchivo(await Bun.file(ruta).text(), { ahora: HORA, id: 'copia' });

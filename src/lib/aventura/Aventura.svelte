@@ -442,11 +442,19 @@
 		return false;
 	}
 
+	let avisado = false;
 	async function salir() {
 		guardarPronto();
 		await guardarAhora();
+		// Si no se pudo guardar, irse sería perderlo: se avisa una vez y la segunda sí sale.
+		if (cola.fallando && !avisado) {
+			avisado = true;
+			return avisar('No se pudo guardar. Descarga una copia desde la pausa antes de salir.', 6000);
+		}
 		await goto(pagina('/mundos'));
 	}
+
+	const cerrarPausa = (ev: Event) => (ev.currentTarget as HTMLElement).closest('dialog')?.close();
 
 	function exportar() {
 		avisar(`Se descargó «${descargarMundo(comoVa(), enBytes())}» con todo lo tuyo.`, 4000);
@@ -566,10 +574,10 @@
 	{/snippet}
 
 	{#snippet menu()}
-		<button type="button" onclick={(ev) => (alPueblo(), ev.currentTarget.closest('dialog')?.close())}>Volver al pueblo</button>
+		<button type="button" onclick={(ev) => (cerrarPausa(ev), alPueblo())}>Volver al pueblo</button>
 		<button type="button" onclick={cambiarSilencio} aria-pressed={!silencio}>{silencio ? 'Activar sonido' : 'Silenciar'}</button>
-		<button type="button" onclick={exportar}>Descargar una copia (.myria)</button>
-		<button type="button" onclick={salir}>Guardar y salir</button>
+		<button type="button" onclick={(ev) => (cerrarPausa(ev), exportar())}>Descargar una copia (.myria)</button>
+		<button type="button" onclick={(ev) => (cerrarPausa(ev), salir())}>Guardar y salir</button>
 	{/snippet}
 </Explorador>
 
