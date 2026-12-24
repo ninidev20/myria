@@ -1,9 +1,9 @@
 {
-	"fecha": "2026-12-24T05:14:16.162Z",
+	"fecha": "2026-12-24T05:17:13.079Z",
 	"gpu": false,
 	"aventura-solar": {
 		"errores": [
-			"no salió el aviso /Solo puedes construir dentro de tu solar/; salieron: ¡El solar es tuyo! Está al sur de la plaza, con el marco menta. | "
+			"poner un bloque en el solar no quedó guardado"
 		]
 	}
 }
