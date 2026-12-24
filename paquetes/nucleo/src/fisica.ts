@@ -45,6 +45,8 @@ export type Cuerpo = {
 	 * hasta tocar el suelo deja de volar, como en los juegos de bloques.
 	 */
 	volando?: boolean;
+	/** Un empujón (esquivar, un golpe): manda sobre caminar y se apaga solo. Choca igual con todo. */
+	impulso?: { x: number; z: number; en: number; dura: number };
 };
 
 /** Lo que el jugador quiere hacer en este momento. */
@@ -131,6 +133,14 @@ function paso(cuerpo: Cuerpo, entrada: Entrada, h: number, mundo: Solidos) {
 	}
 	cuerpo.vel.x = ax * velocidad;
 	cuerpo.vel.z = az * velocidad;
+	const imp = cuerpo.impulso;
+	if (imp) {
+		const queda = 1 - imp.en / imp.dura;
+		cuerpo.vel.x = imp.x * queda;
+		cuerpo.vel.z = imp.z * queda;
+		imp.en += h;
+		if (imp.en >= imp.dura) cuerpo.impulso = undefined;
+	}
 
 	if (entrada.saltar && cuerpo.enSuelo) {
 		cuerpo.vel.y = JUGADOR.salto;

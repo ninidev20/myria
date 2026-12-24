@@ -170,12 +170,12 @@ export const MAPA_AVENTURA: MapaAventura = {
 			// En el lado del pueblo, siempre fuera de la plaza.
 			[-28, -16],
 			[-31, 3],
-			[-23, -19.5],
+			[-24.5, -23.5],
 			[-3.5, -18.5],
 			[4, -10.5],
 			[1, 15],
 			[-9.5, 18.5],
-			[6.2, 12.6],
+			[6.6, 11.5],
 			// En la orilla nueva: el premio de cruzar.
 			[27, 8],
 			[29, -12],

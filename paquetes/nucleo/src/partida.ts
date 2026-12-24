@@ -132,7 +132,13 @@ export class Partida {
 		else if (this.umbral?.activo && !this.cruzoPortal && cruzaArco(antes, this.jugador.pos)) this.cruzoPortal = true;
 	}
 
+	/** Un empujón de `dura` segundos en esa dirección (m/s al empezar). */
+	impulsar(x: number, z: number, dura: number): void {
+		this.jugador.impulso = { x, z, en: 0, dura };
+	}
+
 	volverAlInicio(): void {
+		this.jugador.impulso = undefined;
 		this.jugador.pos = { ...this.plantilla.inicio };
 		this.jugador.vel = { x: 0, y: 0, z: 0 };
 		this.jugador.enSuelo = false;
