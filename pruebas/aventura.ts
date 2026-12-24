@@ -259,11 +259,7 @@ const comprar: Recorrido = {
 		exigir(v.monedas === 0 && v.cristales === 0, `tras comprar quedaron ${v.monedas} monedas y ${v.cristales} cristales`);
 
 		// Fuera del solar se dice por qué no.
-		await p.evaluate(() => {
-			for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'blur'])
-				addEventListener(t, (ev) => console.log(t, (ev as PointerEvent).button, (ev.target as Element)?.tagName, performance.now() | 0), true);
-		});
-		p.on('console', (m) => console.log('   >', m.text()));
+		await p.waitForTimeout(700);
 		await p.mouse.click(640, 480, { button: 'right' });
 		await esperarAviso(p, /Solo puedes construir dentro de tu solar/);
 		await captura(p, 'aventura-08-fuera-no');

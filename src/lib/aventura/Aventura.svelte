@@ -223,7 +223,16 @@
 		if (panel && dialogo && !dialogo.open) dialogo.showModal();
 	});
 
-	const cerrar = () => dialogo?.close();
+	function cerrar() {
+		dialogo?.close();
+		alCerrar();
+	}
+
+	/** También llega por Esc, que cierra el diálogo por su cuenta. */
+	function alCerrar() {
+		panel = null;
+		cerrado = performance.now();
+	}
 
 	function vender() {
 		const n = m.estado.personajes[yo].recursos;
@@ -585,7 +594,7 @@
 </Explorador>
 
 {#if panel}
-	<dialog bind:this={dialogo} class="panel dialogo" aria-labelledby="panel-titulo" onclose={() => ((panel = null), (cerrado = performance.now()))}>
+	<dialog bind:this={dialogo} class="panel dialogo" aria-labelledby="panel-titulo" onclose={alCerrar}>
 		{#if panel === 'comerciante'}
 			<h2 id="panel-titulo">El comerciante</h2>
 			<p class="fila cuentas">
