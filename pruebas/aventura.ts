@@ -111,7 +111,18 @@ async function seguirFlecha(p: Page, listo: (v: Vista) => boolean, que: string, 
 }
 
 const usar = (p: Page) => p.keyboard.press('KeyE', { delay: 60 });
-const esperarAviso = (p: Page, texto: RegExp) => p.locator('p.aviso').filter({ hasText: texto }).waitFor({ timeout: ESPERA });
+/** Espera un aviso en pantalla; si no sale, dice cuáles sí salieron. */
+async function esperarAviso(p: Page, texto: RegExp) {
+	const vistos = new Set<string>();
+	const fin = Date.now() + 15_000;
+	while (Date.now() < fin) {
+		const { aviso } = await ver(p);
+		if (texto.test(aviso)) return;
+		vistos.add(aviso);
+		await p.waitForTimeout(80);
+	}
+	throw new Error(`no salió el aviso ${texto}; salieron: ${[...vistos].join(' | ')}`);
+}
 const panel = (p: Page) => p.locator('dialog.dialogo[open]');
 
 /** Corre dentro de la página, cuadro a cuadro: se aparta con el aviso y pega cuando se repone. */
@@ -248,6 +259,11 @@ const comprar: Recorrido = {
 		exigir(v.monedas === 0 && v.cristales === 0, `tras comprar quedaron ${v.monedas} monedas y ${v.cristales} cristales`);
 
 		// Fuera del solar se dice por qué no.
+		await p.evaluate(() => {
+			for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'blur'])
+				addEventListener(t, (ev) => console.log(t, (ev as PointerEvent).button, (ev.target as Element)?.tagName, performance.now() | 0), true);
+		});
+		p.on('console', (m) => console.log('   >', m.text()));
 		await p.mouse.click(640, 480, { button: 'right' });
 		await esperarAviso(p, /Solo puedes construir dentro de tu solar/);
 		await captura(p, 'aventura-08-fuera-no');
