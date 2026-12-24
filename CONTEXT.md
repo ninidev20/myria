@@ -94,6 +94,36 @@ _Evitar_: lote, zona
 El rato al final de una ronda de construir en que se recorren las obras y se vota (sin votarse a sí mismo).
 _Evitar_: galería, desfile
 
+## Mundo principal
+
+**Aventura**:
+La experiencia principal de Myria (pueblo, expediciones, solares e historia). La misma se juega en el mundo global o en un mundo propio, a solas o con amigos.
+_Evitar_: campaña, modo historia, RPG (como nombre)
+
+**Mundo global**:
+La aventura que corre en el servicio oficial, la misma para todos; su historia es la oficial de Myria.
+_Evitar_: servidor principal, MMO
+
+**Autoridad**:
+Quien decide qué pasó en un mundo: el navegador propio, el del anfitrión o el servicio oficial, según dónde se juegue.
+_Evitar_: servidor (cuando puede ser un navegador)
+
+**Intención**:
+Lo que un jugador pide hacer (recoger, comprar). La autoridad decide si vale; nunca es un resultado.
+_Evitar_: comando, evento
+
+**Hecho**:
+Algo que ocurrió en un mundo, con su fecha y quiénes participaron. Solo se agregan; nadie los edita.
+_Evitar_: evento, logro, registro
+
+**Crónica**:
+Lo que un participante cuenta de un hecho, con su firma. Reescribirla no cambia el hecho.
+_Evitar_: libro (es solo cómo se ve), historia
+
+**Solar**:
+Terreno de la aventura que un jugador compra con moneda del juego y donde construye. No es la parcela de Construye en 3 minutos.
+_Evitar_: parcela (para esto), lote
+
 ## Contenido
 
 **Mundo**:

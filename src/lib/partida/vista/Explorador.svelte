@@ -162,8 +162,8 @@
 					const cambios = partida.cambios();
 					if (cambios.length) escena.actualizar(cambios);
 					alCuadro?.(dt, escena);
-					escena.dibujar(dt);
 					// Calidad automática: si no alcanzan los cuadros, baja un escalón (y lo recuerda).
+					// Va antes de dibujar: cambiar la resolución borra el lienzo y el cuadro saldría vacío.
 					if (!pausa && !document.hidden) {
 						const abajo = control?.cuadro(dt);
 						if (abajo) {
@@ -171,6 +171,7 @@
 							escena.cambiarCalidad(abajo.calidad, abajo.escala);
 						}
 					}
+					escena.dibujar(dt);
 					if (partida.agachado !== agachado) agachado = partida.agachado;
 					if (partida.volando !== volando) volando = partida.volando;
 				}

@@ -37,13 +37,15 @@ bun run preview  # sirve build/ en local
 bun test         # pruebas del núcleo y de la app
 ```
 
-Prueba en navegador de Isla Umbral (con `bun run preview` corriendo y un Chromium a mano):
+Pruebas en un navegador de verdad (sirven `build/` y buscan Chromium solas; `CHROMIUM=/ruta` para elegirlo):
 
 ```bash
-CHROMIUM=/ruta/a/chrome bun run prueba:navegador
+bun run build && bun run probar       # juega la isla y una partida de dos; capturas e informe en capturas/probador/
+GPU=1 bun run probar                  # con la tarjeta del equipo: solo así los FPS sirven de medida
+bun run prueba:navegador              # Isla Umbral a fondo
 ```
 
-Revisa la pausa, poner y quitar, que lo construido siga al reabrir y los controles táctiles a 320/360/390 px; deja capturas en `capturas/`.
+La última revisa la pausa, poner y quitar, que lo construido siga al reabrir y los controles táctiles a 320/360/390 px; deja capturas en `capturas/`.
 
 ### Publicación (Cloudflare Workers Builds)
 
@@ -89,7 +91,8 @@ senal/                 Worker de señalización (Cloudflare, aparte del sitio)
   lib/mundos/          Mis mundos: formato .myria y guardado en IndexedDB
   routes/404/          página de error
 paquetes/nucleo/       núcleo sin pantalla (@myria/nucleo): bloques, terreno, física, puntería, partida y formato de bloques
-pruebas/               prueba en navegador de Isla Umbral
+paquetes/nucleo/src/aventura/  reglas del mundo principal para varios jugadores (docs/specs/mundo-principal.md)
+pruebas/               pruebas en navegador: el probador, Isla Umbral y el servidor que usan
 static/                favicon, logos, ilustración de portada, imagen para compartir, robots.txt y sitemap.xml
 herramientas/          scripts que generan los logos y la imagen para compartir
 cloudflare.config.ts   configuración de Cloudflare (CLI cf)

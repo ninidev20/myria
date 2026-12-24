@@ -23,7 +23,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker --noEmit",
     "test": "bun test",
     "deploy": "bun run build && cf deploy build",
-    "prueba:navegador": "node pruebas/isla-umbral.mjs",
+		"probar": "bun pruebas/probador.ts",
+		"prueba:navegador": "bun pruebas/isla-umbral.mjs",
     "prueba:rutas": "bun pruebas/rutas-base.ts"
   },
   "dependencies": {

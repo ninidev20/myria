@@ -1,21 +1,25 @@
 // Prueba en navegador de Isla Umbral (paquete de Arais, tickets #7, #8, #10, #11 y #22, y
 // «Despierta el Umbral»: mochila con B y Esc, modo Explorar / Construir en el celular).
-// Necesita la app servida (`bun run build && bun run preview`) y un Chromium:
-//   CHROMIUM=/ruta/a/chrome BASE=http://127.0.0.1:4173 bun run prueba:navegador
+// Sirve `build/` y busca Chromium por su cuenta (CHROMIUM=/ruta para elegirlo, BASE=url para otro sitio):
+//   bun run build && bun run prueba:navegador
 // Revisa: abrir desde Mis mundos, pausa con Esc, poner/quitar con los botones táctiles,
 // que lo construido se guarde y siga al reabrir, y que a 320/360/390 (vertical y horizontal)
 // los controles midan 44 px o más, no se encimen, no salgan de la pantalla ni tapen el centro.
 // Deja capturas en CAPTURAS (por defecto, capturas/).
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
-const BASE = process.env.BASE ?? 'http://127.0.0.1:4173';
+import { abrirNavegador } from './navegador.ts';
+import { servir } from './servidor.ts';
+const servidor = process.env.BASE ? null : servir();
+const BASE = process.env.BASE ?? `http://127.0.0.1:${servidor.port}`;
 const OUT = process.env.CAPTURAS ?? 'capturas';
 mkdirSync(OUT, { recursive: true });
-const navegador = await chromium.launch({
-  executablePath: process.env.CHROMIUM,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--ignore-gpu-blocklist']
-});
+const navegador = await abrirNavegador();
 const errores = [];
+// La ayuda de controles sale al entrar (PR 49) y tapa los botones hasta cerrarla.
+async function cerrarAyuda(p) {
+  await p.getByRole('button', { name: '¡A jugar!' }).click();
+  await p.locator('dialog[open]').waitFor({ state: 'hidden' });
+}
 async function nuevoMundo(ctx) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errores.push(String(e)));
@@ -24,6 +28,7 @@ async function nuevoMundo(ctx) {
   await p.getByRole('button', { name: 'Probar Isla Umbral' }).click();
   await p.waitForURL(/jugar\?mundo=/);
   await p.getByText('ISLA UMBRAL · LOCAL').waitFor({ timeout: 30000 });
+  await cerrarAyuda(p);
   await p.waitForTimeout(1500);
   return p;
 }
@@ -93,6 +98,7 @@ const resultado = {};
   await p.screenshot({ path: `${OUT}/movil-390-bloques-puestos.png` });
   await p.reload();
   await p.getByText('ISLA UMBRAL · LOCAL').waitFor({ timeout: 30000 });
+  await cerrarAyuda(p);
   await p.waitForTimeout(1500);
   resultado.persisteAlReabrir = (await leerBloques(p)) === despues;
   await p.screenshot({ path: `${OUT}/movil-390-reabierto.png` });
@@ -135,6 +141,7 @@ for (const [w,h] of tamanos) {
 resultado.errores = errores;
 console.log(JSON.stringify(resultado, null, 1));
 await navegador.close();
+await servidor?.stop(true);
 
 const fallas = [];
 if (resultado.tiempos?.jugable == null) fallas.push('no se marcó el momento jugable');
