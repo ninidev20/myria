@@ -804,6 +804,11 @@
 		display: none;
 	}
 
+	/* El aviso de vista o puntero sale debajo de lo de arriba, no encima. Solo en la aventura. */
+	:global(main.juego:has(.objetivo) .aviso-modo) {
+		top: calc(max(13px, env(safe-area-inset-top)) + 160px);
+	}
+
 	.usar {
 		position: absolute;
 		top: calc(50% + 34px);
