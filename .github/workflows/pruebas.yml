@@ -1,13 +1,14 @@
 # Pruebas en cada rama antes de fusionar: tipos, pruebas, build y el probador en un Chrome de verdad.
-# No publica nada (eso lo hace Workers Builds desde main). Las capturas quedan como artefacto del run.
+# No publica nada (eso lo hace Workers Builds desde main). Las capturas quedan como artefacto del run
+# y, reducidas, en la rama `capturas`, para que las mire quien programa sin pantalla ni navegador.
 name: Pruebas
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, capturas]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: pruebas-${{ github.ref }}
@@ -32,3 +33,16 @@ jobs:
           name: probador
           path: capturas/probador/
           retention-days: 14
+      - name: Capturas a la rama `capturas`
+        if: always()
+        run: |
+          ls capturas/probador/*.png >/dev/null 2>&1 || exit 0
+          sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch -q origin capturas && git worktree add -q -B capturas ../fotos origin/capturas \
+            || git worktree add -q --orphan -b capturas ../fotos
+          git -C ../fotos rm -rqf --ignore-unmatch . 
+          mogrify -format jpg -quality 72 -resize '1280x1280>' capturas/probador/*.png
+          cp capturas/probador/*.jpg capturas/probador/informe.json ../fotos/
+          cd ../fotos && git add -A && git commit -qm "Capturas de $GITHUB_REF_NAME ${GITHUB_SHA::7} [skip ci]" && git push -q origin capturas
