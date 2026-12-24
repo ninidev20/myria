@@ -1,7 +1,9 @@
 {
-	"fecha": "2026-12-24T05:02:50.209Z",
+	"fecha": "2026-12-24T05:07:40.673Z",
 	"gpu": false,
 	"aventura-puente": {
-		"errores": []
+		"errores": [
+			"mirando alrededor no apareció: Leer la placa"
+		]
 	}
 }
