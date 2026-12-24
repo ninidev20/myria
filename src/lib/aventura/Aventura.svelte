@@ -181,8 +181,10 @@
 		escena?.marcas([{ x0: min.x, z0: min.z, ancho: max.x - min.x, fondo: max.z - min.z, y: 0, color: 0, tono: suyo ? '#7df8dc' : '#f4b81c', grueso: true }]);
 	}
 
+	let cerrado = 0;
 	function usar() {
-		if (!foco) return;
+		// El segundo clic de un doble clic que cerró un panel no debe volver a abrirlo.
+		if (!foco || performance.now() - cerrado < 350) return;
 		switch (foco.t) {
 			case 'recurso':
 				if (pedir({ t: 'recoger', recurso: foco.id })) {
@@ -254,10 +256,11 @@
 		fuera: 'Eso queda demasiado alto.'
 	};
 
-	function porQue(motivo: Motivo, y: number): string {
-		if (motivo !== 'bloqueado') return POR_QUE[motivo] ?? '';
+	/** Fuera del solar, eso es lo primero que hay que saber: antes que si ahí cabe o no. */
+	function porQue(motivo: Motivo, [x, y, z]: readonly [number, number, number]): string {
+		if (motivo !== 'bloqueado' && puedeConstruir(m.estado, MAPA, yo, x, y, z)) return POR_QUE[motivo] ?? '';
 		if (dueno !== yo) return `Para construir necesitas tu solar: cuesta ${monedas(solar.precio)}.`;
-		return y < solar.caja.min.y ? 'El suelo del solar no se quita.' : 'Solo puedes construir dentro de tu solar.';
+		return enSolar && y < solar.caja.min.y ? 'El suelo del solar no se quita.' : 'Solo puedes construir dentro de tu solar.';
 	}
 
 	function editar(x: number, y: number, z: number, valor: number) {
@@ -270,8 +273,8 @@
 
 	function poner() {
 		const p = partida.previa();
-		if (!p) return enSolar ? undefined : avisar(porQue('bloqueado', solar.caja.min.y));
-		if (!p.valido) return avisar(porQue(p.motivo!, p.celda[1]));
+		if (!p) return enSolar ? undefined : avisar(porQue('bloqueado', [0, 0, 0]));
+		if (!p.valido) return avisar(porQue(p.motivo!, p.celda));
 		const [x, y, z] = p.celda;
 		editar(x, y, z, RANURAS[ranura].id);
 	}
@@ -279,7 +282,7 @@
 	function quitar() {
 		const obj = partida.objetivo();
 		const r = partida.probarQuitar();
-		if (!r.ok) return obj && avisar(porQue(r.motivo, obj.celda[1]));
+		if (!r.ok) return obj && avisar(porQue(r.motivo, obj.celda));
 		const [x, y, z] = r.celda;
 		editar(x, y, z, 0);
 	}
@@ -582,7 +585,7 @@
 </Explorador>
 
 {#if panel}
-	<dialog bind:this={dialogo} class="panel dialogo" aria-labelledby="panel-titulo" onclose={() => (panel = null)}>
+	<dialog bind:this={dialogo} class="panel dialogo" aria-labelledby="panel-titulo" onclose={() => ((panel = null), (cerrado = performance.now()))}>
 		{#if panel === 'comerciante'}
 			<h2 id="panel-titulo">El comerciante</h2>
 			<p class="fila cuentas">

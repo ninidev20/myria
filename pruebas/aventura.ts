@@ -330,6 +330,8 @@ const reparar: Recorrido = {
 		await panel(p).waitFor({ state: 'hidden' });
 		await p.waitForTimeout(3000);
 		await captura(p, 'aventura-17-puente-y-placa');
+		// Un par de pasos a la derecha y la placa queda a mano.
+		await p.keyboard.press('KeyD', { delay: 900 });
 		await girarHasta(p, 'Leer la placa');
 		await captura(p, 'aventura-19-placa');
 		await usar(p);

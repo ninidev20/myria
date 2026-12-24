@@ -243,7 +243,7 @@ export function obstaculosPuente(abierto: boolean): Caja[] {
 	]);
 }
 
-const CUERPO_GUARDIAN = 1.15;
+const CUERPO_GUARDIAN = 1.3;
 
 /** Todo lo sólido según cómo va el mundo: el puente reparado se pisa y el guardián vencido no estorba. */
 export function obstaculosAventura(e: Pick<EstadoAventura, 'pieza'>): Caja[] {

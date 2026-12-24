@@ -127,7 +127,7 @@ const SECTORES_DE_UNA = 16;
 /** En un mundo más grande, al abrir se mallan los que tienen su centro a esta distancia o menos. */
 const CERCA_AL_ABRIR = 16;
 /** El pasto más allá de estos metros no se dibuja: ya casi no se distingue y es lo que más pesa. */
-const PASTO_HASTA = { bajo: 20, medio: 26, alto: 40 } as const;
+const PASTO_HASTA = { bajo: 20, medio: 32, alto: 40 } as const;
 
 export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false, escalaInicial = 1): Escena {
 	let perfil: Perfil = PERFILES[calidadInicial];
