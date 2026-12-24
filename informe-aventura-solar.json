@@ -1,9 +1,9 @@
 {
-	"fecha": "2026-12-24T05:11:07.263Z",
+	"fecha": "2026-12-24T05:14:16.162Z",
 	"gpu": false,
 	"aventura-solar": {
 		"errores": [
-			"waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('p.aviso').filter({ hasText: /Solo puedes construir dentro de tu solar/ }) to be visible\n"
+			"no salió el aviso /Solo puedes construir dentro de tu solar/; salieron: ¡El solar es tuyo! Está al sur de la plaza, con el marco menta. | "
 		]
 	}
 }
