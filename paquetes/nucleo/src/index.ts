@@ -10,3 +10,4 @@ export * from './rayo';
 export * from './terreno';
 export * from './umbral';
 export * from './partidas';
+export * from './aventura';
