@@ -124,6 +124,14 @@ _Evitar_: libro (es solo cómo se ve), historia
 Terreno de la aventura que un jugador compra con moneda del juego y donde construye. No es la parcela de Construye en 3 minutos.
 _Evitar_: parcela (para esto), lote
 
+**Cristal**:
+El recurso de la aventura: se recoge, se le vende al comerciante y vuelve a salir al rato.
+_Evitar_: gema, mineral
+
+**Rombo**:
+La pieza dorada que le falta al puente; la suelta el guardián del claro.
+_Evitar_: llave
+
 ## Contenido
 
 **Mundo**:

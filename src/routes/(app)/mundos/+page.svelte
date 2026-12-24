@@ -348,11 +348,11 @@
 			<legend class="sr-only">Qué clase de mundo</legend>
 			<label>
 				<input type="radio" name="tipo" checked={tipoNuevo === 'aventura'} onchange={() => elegirTipo('aventura')} />
-				<span><b>Aventura</b> Un pueblo, un puente roto y un guardián. Junta cristales y gana tu solar.</span>
+				<span><b>Aventura</b> Un pueblo, un guardián y un puente roto.</span>
 			</label>
 			<label>
 				<input type="radio" name="tipo" checked={tipoNuevo === 'isla'} onchange={() => elegirTipo('isla')} />
-				<span><b>Isla para construir</b> Isla Umbral, sin monedas ni peligros: vuela y pon bloques donde quieras.</span>
+				<span><b>Isla para construir</b> Vuela y pon bloques donde quieras.</span>
 			</label>
 		</fieldset>
 		<label class="campo">

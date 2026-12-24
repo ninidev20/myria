@@ -80,7 +80,7 @@
 	const puedoContar = $derived(!!puente?.participantes.some((p) => p.id === yo));
 	const peleando = $derived(enClaro && e.pieza === 'guardian');
 	const acciones = $derived(
-		peleando ? { primario: 'Atacar', secundario: 'Esquivar' } : enSolar ? { primario: 'Quitar', secundario: 'Poner' } : { primario: 'Usar', secundario: 'Construir en tu solar' }
+		peleando ? { primario: 'Atacar', secundario: 'Esquivar' } : enSolar ? { primario: 'Quitar', secundario: 'Poner' } : { primario: 'Usar', secundario: '' }
 	);
 
 	let escena: Escena | undefined;
@@ -270,7 +270,7 @@
 
 	function poner() {
 		const p = partida.previa();
-		if (!p) return dueno === yo ? undefined : avisar(porQue('bloqueado', 0));
+		if (!p) return enSolar ? undefined : avisar(porQue('bloqueado', solar.caja.min.y));
 		if (!p.valido) return avisar(porQue(p.motivo!, p.celda[1]));
 		const [x, y, z] = p.celda;
 		editar(x, y, z, RANURAS[ranura].id);
@@ -583,11 +583,11 @@
 			</p>
 			<p>«Compro cristales lila a {monedas(MAPA.precioRecurso)} cada uno. {dueno === yo ? 'Tu solar está quedando bien.' : `Y tengo un solar en venta, de 12 × 12.`}»</p>
 			<button type="button" class:principal={mio.recursos > 0} disabled={!mio.recursos} onclick={vender}>
-				{mio.recursos ? `Vender ${cristales(mio.recursos)} por ${monedas(mio.recursos * MAPA.precioRecurso)}` : 'No llevas cristales'}
+				{mio.recursos ? `Vender ${mio.recursos} por ${monedas(mio.recursos * MAPA.precioRecurso)}` : 'No llevas cristales'}
 			</button>
 			{#if !dueno}
 				<button type="button" class:principal={mio.saldo >= solar.precio} disabled={mio.saldo < solar.precio} onclick={comprar}>
-					Comprar el solar por {monedas(solar.precio)}
+					Comprar solar por {monedas(solar.precio)}
 				</button>
 				{#if mio.saldo < solar.precio}<p class="nota">Te faltan {monedas(solar.precio - mio.saldo)} para el solar. Los cristales vuelven a salir al minuto.</p>{/if}
 			{/if}

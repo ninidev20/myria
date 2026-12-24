@@ -74,3 +74,55 @@ export async function medirCarga(p: Page) {
 	}
 	return { msHastaJugar: Math.round(jugable), kbHastaJugar: Math.round(bytes / 1024) };
 }
+
+/**
+ * Cuenta los cuadros que salen vacíos: al cambiar de tamaño, un lienzo se borra, y si nadie dibuja
+ * después en ese mismo cuadro se ve un destello. Una captura casi nunca cae justo ahí. De paso
+ * cuenta cuánto se le manda a la tarjeta, que sí se puede comparar entre equipos.
+ */
+export function vigilarLienzo() {
+	const w = window as unknown as { destellos: number; peso: { dibujos: number; triangulos: number } };
+	w.destellos = 0;
+	let peso = { dibujos: 0, triangulos: 0 };
+	const dibujados = new WeakSet<object>();
+	const borrados = new Set<unknown>();
+	for (const lado of ['width', 'height'] as const) {
+		const original = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, lado)!;
+		Object.defineProperty(HTMLCanvasElement.prototype, lado, {
+			...original,
+			set(valor: number) {
+				if (dibujados.has(this)) borrados.add(this);
+				original.set!.call(this, valor);
+			}
+		});
+	}
+	const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+	for (const nombre of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+		const original = gl[nombre];
+		gl[nombre] = function (this: WebGL2RenderingContext, ...datos: unknown[]) {
+			dibujados.add(this.canvas);
+			borrados.delete(this.canvas);
+			// (modo, cuántos, tipo, desde, instancias) o (modo, primero, cuántos, instancias)
+			const indices = nombre.startsWith('drawElements');
+			peso.dibujos++;
+			peso.triangulos += (Number(datos[indices ? 1 : 2]) / 3) * (nombre.endsWith('Instanced') ? Number(datos[indices ? 4 : 3]) : 1);
+			return original.apply(this, datos);
+		};
+	}
+	// Se registra antes que el juego, así que en cada cuadro mira cómo quedó el anterior.
+	const mirar = () => {
+		if (borrados.size) w.destellos++;
+		borrados.clear();
+		w.peso = peso;
+		peso = { dibujos: 0, triangulos: 0 };
+		requestAnimationFrame(mirar);
+	};
+	requestAnimationFrame(mirar);
+}
+
+/** Dibujos y miles de triángulos del último cuadro (con `vigilarLienzo` puesto). */
+export const pesoDelCuadro = (p: Page) =>
+	p.evaluate(() => {
+		const { dibujos, triangulos } = (window as unknown as { peso: { dibujos: number; triangulos: number } }).peso;
+		return { dibujos, milesDeTriangulos: Math.round(triangulos / 1000) };
+	});

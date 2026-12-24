@@ -125,9 +125,9 @@ const RAIZ_TRONCO = 0.102;
 /** Hasta tantos sectores se mallan todos al abrir (la isla tiene ocho). */
 const SECTORES_DE_UNA = 16;
 /** En un mundo más grande, al abrir se mallan los que tienen su centro a esta distancia o menos. */
-const CERCA_AL_ABRIR = 24;
-/** El pasto más allá de esto no se dibuja: ya casi no se distingue y es lo que más pesa. */
-const PASTO_HASTA = 36;
+const CERCA_AL_ABRIR = 16;
+/** El pasto más allá de estos metros no se dibuja: ya casi no se distingue y es lo que más pesa. */
+const PASTO_HASTA = { bajo: 20, medio: 26, alto: 40 } as const;
 
 export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidadInicial: Calidad, reducido = false, escalaInicial = 1): Escena {
 	let perfil: Perfil = PERFILES[calidadInicial];
@@ -809,7 +809,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			if (vegetacion.size > SECTORES_DE_UNA && (revisarPasto -= dt) <= 0) {
 				revisarPasto = 0.4;
 				for (const [clave, mallas] of vegetacion) {
-					const ver = lejosDe(clave) < PASTO_HASTA;
+					const ver = lejosDe(clave) < PASTO_HASTA[perfil.cesped];
 					for (const m of mallas) m.visible = ver;
 				}
 			}

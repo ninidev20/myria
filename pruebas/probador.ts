@@ -8,7 +8,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { AVENTURA } from './aventura';
-import { captura, cerrarAyuda, ESPERA, exigir, exigirDibujo, medirCarga, medirFps, SALIDA, type Recorrido } from './comun';
+import { captura, cerrarAyuda, ESPERA, exigir, exigirDibujo, medirCarga, medirFps, pesoDelCuadro, SALIDA, vigilarLienzo, type Recorrido } from './comun';
 import { abrirNavegador, CON_GPU } from './navegador';
 import { servir } from './servidor';
 
@@ -31,47 +31,10 @@ const diferencia = (p: Page, a: Buffer, b: Buffer) =>
 		[a.toString('base64'), b.toString('base64')]
 	);
 
-/**
- * Cuenta los cuadros que salen vacíos: al cambiar de tamaño, un lienzo se borra, y si nadie dibuja
- * después en ese mismo cuadro se ve un destello. Una captura casi nunca cae justo ahí.
- */
-function vigilarDestellos() {
-	const w = window as unknown as { destellos: number };
-	w.destellos = 0;
-	const dibujados = new WeakSet<object>();
-	const borrados = new Set<unknown>();
-	for (const lado of ['width', 'height'] as const) {
-		const original = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, lado)!;
-		Object.defineProperty(HTMLCanvasElement.prototype, lado, {
-			...original,
-			set(valor: number) {
-				if (dibujados.has(this)) borrados.add(this);
-				original.set!.call(this, valor);
-			}
-		});
-	}
-	const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
-	for (const nombre of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-		const original = gl[nombre];
-		gl[nombre] = function (this: WebGL2RenderingContext, ...datos: unknown[]) {
-			dibujados.add(this.canvas);
-			borrados.delete(this.canvas);
-			return original.apply(this, datos);
-		};
-	}
-	// Se registra antes que el juego, así que en cada cuadro mira cómo quedó el anterior.
-	const mirar = () => {
-		if (borrados.size) w.destellos++;
-		borrados.clear();
-		requestAnimationFrame(mirar);
-	};
-	requestAnimationFrame(mirar);
-}
-
 const isla: Recorrido = {
 	nombre: 'isla',
 	async correr(ctx, base) {
-		await ctx.addInitScript(vigilarDestellos);
+		await ctx.addInitScript(vigilarLienzo);
 		const p = await ctx.newPage();
 		await p.goto(`${base}/mundos`);
 		await p.getByRole('button', { name: 'Probar Isla Umbral' }).click();
@@ -102,7 +65,7 @@ const isla: Recorrido = {
 		await p.waitForTimeout(500);
 		const destellos = await p.evaluate(() => (window as unknown as { destellos: number }).destellos);
 		exigir(destellos === 0, `la pantalla destelló ${destellos} veces (el lienzo se borró después de dibujar)`);
-		return { ...carga, fps };
+		return { ...carga, fps, porCuadro: await pesoDelCuadro(p) };
 	}
 };
 

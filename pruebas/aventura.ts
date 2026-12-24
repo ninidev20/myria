@@ -7,7 +7,7 @@
 import type { BrowserContext, Page } from 'playwright-core';
 import { guardianVencido, MAPA_AVENTURA as MAPA, type EstadoAventura } from '@myria/nucleo';
 import { aArchivo, conAventura, crearAventura } from '../src/lib/mundos/mundo';
-import { captura, cerrarAyuda, ESPERA, exigir, exigirDibujo, medirCarga, medirFps, SALIDA, type Recorrido } from './comun';
+import { captura, cerrarAyuda, ESPERA, exigir, exigirDibujo, medirCarga, medirFps, pesoDelCuadro, SALIDA, vigilarLienzo, type Recorrido } from './comun';
 
 const YO = 'ana-de-prueba';
 const HORA = Date.UTC(2026, 11, 24, 15);
@@ -146,6 +146,17 @@ function pilotoDePelea() {
 	w.pararPelea = () => (cancelAnimationFrame(id), mover(''));
 }
 
+/** Mira alrededor, sin caminar, hasta tener eso al alcance. */
+async function girarHasta(p: Page, accion: string) {
+	for (let i = 0; i < 12; i++) {
+		if ((await ver(p)).accion === accion) return;
+		await encarar(p, 0.55);
+		await p.waitForTimeout(700);
+	}
+	await captura(p, 'aventura-perdido');
+	throw new Error(`mirando alrededor no apareció: ${accion}`);
+}
+
 /** Nada se sale de la pantalla ni queda más chico que un dedo. */
 async function exigirQueQuepa(p: Page, donde: string) {
 	const malos = await p.evaluate(() => {
@@ -180,6 +191,7 @@ const empezar: Recorrido = {
 	nombre: 'aventura',
 	async correr(ctx, base) {
 		await conCursorLibre(ctx);
+		await ctx.addInitScript(vigilarLienzo);
 		const p = await ctx.newPage();
 		const datos: Record<string, unknown> = {};
 		await p.goto(`${base}/mundos`);
@@ -198,6 +210,7 @@ const empezar: Recorrido = {
 		await p.waitForTimeout(4000);
 		await exigirDibujo(p, await captura(p, 'aventura-03-pueblo'), 'el pueblo');
 		datos.fps = await medirFps(p);
+		datos.porCuadro = await pesoDelCuadro(p);
 
 		await seguirFlecha(p, (v) => v.accion === 'Recoger cristal', 'un cristal');
 		await captura(p, 'aventura-04-cristal');
@@ -229,7 +242,7 @@ const comprar: Recorrido = {
 		await panel(p).waitFor();
 		await captura(p, 'aventura-07-tienda');
 		await panel(p).getByRole('button', { name: /^Vender 12/ }).click();
-		await panel(p).getByRole('button', { name: /^Comprar el solar/ }).dblclick();
+		await panel(p).getByRole('button', { name: /^Comprar solar/ }).dblclick();
 		await panel(p).waitFor({ state: 'hidden' });
 		const v = await ver(p);
 		exigir(v.monedas === 0 && v.cristales === 0, `tras comprar quedaron ${v.monedas} monedas y ${v.cristales} cristales`);
@@ -317,6 +330,13 @@ const reparar: Recorrido = {
 		await panel(p).waitFor({ state: 'hidden' });
 		await p.waitForTimeout(3000);
 		await captura(p, 'aventura-17-puente-y-placa');
+		await girarHasta(p, 'Leer la placa');
+		await captura(p, 'aventura-19-placa');
+		await usar(p);
+		await panel(p).getByText('El puente fue reparado').waitFor();
+		exigir((await panel(p).innerText()).includes('Ana'), 'la placa no nombra a quien reparó el puente');
+		await captura(p, 'aventura-20-placa-leida');
+		await panel(p).getByRole('button', { name: 'Cerrar' }).click();
 		await seguirFlecha(p, (v) => v.metros > 0 && v.metros < 24, 'cruzar el puente', 60);
 		await captura(p, 'aventura-18-cruzando');
 		await p.waitForTimeout(500);

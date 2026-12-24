@@ -243,7 +243,7 @@ export function obstaculosPuente(abierto: boolean): Caja[] {
 	]);
 }
 
-const CUERPO_GUARDIAN = 0.85;
+const CUERPO_GUARDIAN = 1.15;
 
 /** Todo lo sólido según cómo va el mundo: el puente reparado se pisa y el guardián vencido no estorba. */
 export function obstaculosAventura(e: Pick<EstadoAventura, 'pieza'>): Caja[] {
@@ -258,6 +258,10 @@ export function aventuraV1(): Plantilla {
 	for (const [lx, lz] of LOSAS)
 		for (let x = lx - 1; x <= lx; x++)
 			for (let z = lz - 1; z <= lz; z++) tapadas.add(`${x},${suelo(x, z) - 1},${z}`);
+
+	// Bajo las puntas del puente no crece pasto: saldría entre las tablas.
+	for (const x of [PUENTE.x0 - 1, PUENTE.x0, PUENTE.x1 - 1, PUENTE.x1])
+		for (let z = -2; z < 2; z++) tapadas.add(`${x},${suelo(x, z) - 1},${z}`);
 
 	for (let x = -36; x < 44; x++)
 		for (let z = BARRANCO.z0; z < BARRANCO.z1; z++) {

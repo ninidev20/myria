@@ -114,10 +114,12 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 
 	// --- El puente -------------------------------------------------------------------------------
 	const { x0, x1, roto0, roto1, medio } = PUENTE;
+	/** Las tablas asoman tres centímetros: al ras, pelearían con el suelo de las orillas. */
+	const ALTO_TABLA = -0.03;
 	const PASO = 0.5;
 	type Cajas = ReturnType<typeof crearCajas>;
 	const tablas = (c: Cajas, a: number, b: number) => {
-		for (let x = a + PASO / 2, i = 0; x < b; x += PASO, i++) c.poner(i % 3 ? tabla : tablaClara, [PASO - 0.04, 0.12, medio * 2 + 0.1], [x, -0.06, 0]);
+		for (let x = a + PASO / 2, i = 0; x < b; x += PASO, i++) c.poner(i % 3 ? tabla : tablaClara, [PASO - 0.04, 0.12, medio * 2 + 0.1], [x, ALTO_TABLA, 0]);
 	};
 	const barandas = (c: Cajas, a: number, b: number) => {
 		for (const s of [-1, 1]) {
@@ -192,7 +194,7 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 		for (let i = 0; i < nTablas; i++) {
 			const orden = Math.min(i, nTablas - 1 - i) / (nTablas / 2);
 			const f = suave((k * 1.35 - orden) / 0.35);
-			const p = new THREE.Vector3(roto0 + PASO * (i + 0.5), -0.06 + (1 - f) * 3, 0);
+			const p = new THREE.Vector3(roto0 + PASO * (i + 0.5), ALTO_TABLA + (1 - f) * 3, 0);
 			q4.setFromEuler(new THREE.Euler((1 - f) * 0.7, (1 - f) * 0.5, 0));
 			const e = f <= 0 ? 0 : 1;
 			tablasNuevas.setMatrixAt(i, m4.compose(p, q4, new THREE.Vector3((PASO - 0.04) * e, 0.12 * e, (medio * 2 + 0.1) * e)));
@@ -562,6 +564,9 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 				rombo.rotation.y = reducido ? 0 : t * 1.3;
 				// De cerca estorba: se apaga.
 				const lejos = Math.hypot(guia.position.x - pos.x, guia.position.z - pos.z);
+				// De cerca se achica: si no, tapa lo que está señalando.
+				const talla = 0.45 + 0.55 * sat((lejos - 2) / 8);
+				rombo.scale.set(talla, talla * 1.35, talla);
 				(haz.material as THREE.MeshBasicMaterial).opacity = 0.24 * sat((lejos - 2.5) / 5);
 			}
 

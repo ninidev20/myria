@@ -27,7 +27,7 @@
 		partida: Partida;
 		titulo: string;
 		etiqueta: string;
-		/** Qué hacen el clic izquierdo y el derecho (para la ayuda en pantalla). */
+		/** Qué hacen el clic izquierdo y el derecho (para la ayuda en pantalla). El derecho puede ir vacío. */
 		acciones: { primario: string; secundario: string };
 		/** Lo mismo para la ayuda grande, si las acciones cambian según dónde se está. */
 		accionesAyuda?: { primario: string; secundario: string };
@@ -555,13 +555,13 @@
 				<p class="pista">{ayuda}</p>
 			{:else if puntero === 'libre'}
 				<p class="pista">
-					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario}, arrastra para girar <span>/</span> V · Vista <span>/</span> C · Mira fija
+					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario ? `${acciones.secundario}, arrastra para girar` : 'Arrastra para girar'} <span>/</span> V · Vista <span>/</span> C · Mira fija
 				</p>
 			{:else if !capturado}
 				<p class="pista">WASD · Caminar <span>/</span> Espacio · Saltar <span>/</span> Clic · Mirar <span>/</span> C · Cursor libre</p>
 			{:else}
 				<p class="pista">
-					Clic izquierdo · {acciones.primario} <span>/</span> Clic derecho · {acciones.secundario} <span>/</span> V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
+					Clic izquierdo · {acciones.primario} <span>/</span> {#if acciones.secundario}Clic derecho · {acciones.secundario} <span>/</span>{/if} V · Vista <span>/</span> C · Cursor <span>/</span> Esc · Pausa
 				</p>
 			{/if}
 
