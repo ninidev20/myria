@@ -1,6 +1,6 @@
 {
 	"pc": {
-		"msHastaJugar": 1170,
+		"msHastaJugar": 989,
 		"barra": [
 			{
 				"ancho": 40,
@@ -54,7 +54,7 @@
 		"errores": []
 	},
 	"cel": {
-		"msHastaJugar": 508,
+		"msHastaJugar": 552,
 		"cuadricula": [
 			{
 				"ancho": 40,
@@ -118,7 +118,7 @@
 		"errores": []
 	},
 	"cel-acostado": {
-		"msHastaJugar": 499,
+		"msHastaJugar": 523,
 		"cuadricula": [
 			{
 				"ancho": 40,
@@ -182,7 +182,7 @@
 		"errores": []
 	},
 	"cel-320": {
-		"msHastaJugar": 492,
+		"msHastaJugar": 487,
 		"cuadricula": [
 			{
 				"ancho": 40,
