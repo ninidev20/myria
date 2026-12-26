@@ -266,10 +266,10 @@ const PINTAR = {
 			e.poner(x + l, y + h, base + 2);
 			e.poner(x + 1, y, base - 1);
 		}
-		const l = e.pintar(rampa('#2c6a34', '#3b8439', '#4f9e40', '#6cb84a', '#92d05a', '#c1e67d'));
-		const trebol = hex('#7fcf6a');
-		const sombra = hex('#2c6a34');
-		for (let i = 0; i < 13; i++) l.sello(z.e(N), z.e(N), [' a a ', 'aabaa', ' bab ', ' aas '], { a: trebol, b: hex('#4f9e40'), s: sombra });
+		const l = e.pintar(rampa('#336b35', '#47853a', '#5f9f42', '#7eb84d', '#a3cf62', '#cfe68a'));
+		const trebol = hex('#8ecb68');
+		const sombra = hex('#336b35');
+		for (let i = 0; i < 13; i++) l.sello(z.e(N), z.e(N), [' a a ', 'aabaa', ' bab ', ' aas '], { a: trebol, b: hex('#5f9f42'), s: sombra });
 		for (const c of ['#fff6de', '#ffd45e', '#fff6de', '#f4a9c4', '#fff6de'])
 			l.sello(z.e(N), z.e(N), [' p ', 'pcp', ' ps'], { p: hex(c), c: hex('#f0a93c'), s: sombra });
 		return l;
@@ -537,7 +537,7 @@ export function promedio(l: Lienzo): RGB {
 
 // --- Plantas: dibujos sueltos sobre fondo transparente, a los mismos 32 píxeles por metro. ---
 
-const VERDES = rampa('#1f4f33', '#2c6a34', '#3f8a3c', '#63b04a', '#93d05c', '#d0ee92');
+const VERDES = rampa('#275234', '#336b35', '#4b8a3b', '#6fab48', '#9cca5e', '#d3e990');
 const JADES = rampa('#1d4a4a', '#28685c', '#37896d', '#58ab7f', '#8ccd9a', '#c8efc0');
 
 /** Hoja que sale de (x, y) y se curva: ancha abajo y en punta, con luz por un lado. */
@@ -601,10 +601,18 @@ const PLANTAR = {
 		}
 		return l;
 	},
-	/** Mata de pasto (medio metro). */
+	/** Mata de pasto (medio metro de ancho, un tercio de alto). */
 	mata() {
-		const l = new Lienzo(16, 18, false);
-		for (const [x, dx, h, b] of [[4, -4, 9, 1], [11, 4, 10, 1], [6, -3, 14, 2], [9, 3, 13, 2], [8, 0, 16, 3], [5, -1, 8, 3], [10, 1, 7, 3]]) hoja(l, x, 0, dx, h, 2, VERDES, b, 0.05);
+		const l = new Lienzo(16, 12, false);
+		const brizna = (x: number, lado: number, h: number, b: number) => {
+			for (let k = 0; k < h; k++) {
+				const t = k / (h - 1);
+				const cx = x + Math.round(lado * t * t);
+				l.px(cx, k, VERDES[t < 0.25 ? b - 1 : t > 0.7 ? b + 1 : b]);
+				if (t < 0.55) l.px(cx + 1, k, VERDES[b - 1]);
+			}
+		};
+		for (const [x, d, h, b] of [[3, -3, 6, 2], [12, 3, 7, 2], [5, -2, 9, 2], [10, 2, 10, 2], [7, 1, 12, 3], [8, -1, 8, 3], [6, -4, 5, 3], [11, 1, 5, 3]]) brizna(x, d, h, b);
 		return l;
 	},
 	/** Tallo de flor con dos hojitas. */

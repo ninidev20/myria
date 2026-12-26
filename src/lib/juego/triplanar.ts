@@ -89,8 +89,8 @@ export function materialTriplanar(o: Opciones): Triplanar {
 				`{
 					vec3 nT = vNormalTri;
 					vec3 aT = abs(nT);
-					// Los gradientes salen de la posición, que es continua: así no se marca una línea
-					// donde cambia el eje.
+					// En las piezas curvas los gradientes salen de la posición, que es continua: así no
+					// se marca una línea donde cambia el eje.
 					vec3 p = vPosTri / ${METROS.toFixed(1)};
 					vec3 gx = dFdx(p);
 					vec3 gy = dFdy(p);
@@ -98,7 +98,12 @@ export function materialTriplanar(o: Opciones): Triplanar {
 					if (aT.y >= aT.x && aT.y >= aT.z) { uvT = vec2(p.x, -p.z); dx = gx.xz; dy = gy.xz; }
 					else if (aT.x >= aT.z) { uvT = vec2(nT.x > 0.0 ? -p.z : p.z, p.y); dx = gx.zy; dy = gy.zy; }
 					else { uvT = vec2(nT.z > 0.0 ? p.x : -p.x, p.y); dx = gx.xy; dy = gy.xy; }
+					#ifdef CON_BISEL
+					// Bloques: cada cara es plana, y la lectura simple es la más barata.
+					diffuseColor *= texture2D(mapaTri, uvT);
+					#else
 					diffuseColor *= textureGrad(mapaTri, uvT, dx, dy);
+					#endif
 					#ifdef CON_BISEL
 					vec2 q = floor(vBisel.xy * ${POR_METRO.toFixed(1)});
 					vec2 fino = fwidth(vBisel.xy) * ${POR_METRO.toFixed(1)};
