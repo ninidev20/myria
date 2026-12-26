@@ -1,248 +1,126 @@
 {
 	"pc": {
-		"msHastaJugar": 1118,
-		"barra": [
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			}
-		],
-		"errores": []
+		"msHastaJugar": 1326,
+		"antes inicio": {
+			"msPorCuadro": 1067,
+			"dibujos": 281,
+			"milesDeTriangulos": 466
+		},
+		"antes casita": {
+			"msPorCuadro": 700,
+			"dibujos": 224,
+			"milesDeTriangulos": 318
+		},
+		"ahora inicio": {
+			"msPorCuadro": 467,
+			"dibujos": 281,
+			"milesDeTriangulos": 157
+		},
+		"ahora casita": {
+			"msPorCuadro": 350,
+			"dibujos": 224,
+			"milesDeTriangulos": 126
+		},
+		"camino": "1.3",
+		"ahora pueblo puente": {
+			"msPorCuadro": 750,
+			"dibujos": 637,
+			"milesDeTriangulos": 630
+		},
+		"antes pueblo puente": {
+			"msPorCuadro": 1700,
+			"dibujos": 633,
+			"milesDeTriangulos": 1319
+		},
+		"errores": [
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed."
+		]
 	},
 	"cel": {
-		"msHastaJugar": 512,
-		"cuadricula": [
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			}
-		],
-		"boton": [
-			{
-				"ancho": 40,
-				"alto": 44.4,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			}
-		],
-		"errores": []
+		"msHastaJugar": 409,
+		"antes inicio": {
+			"msPorCuadro": 267,
+			"dibujos": 235,
+			"milesDeTriangulos": 259
+		},
+		"antes casita": {
+			"msPorCuadro": 267,
+			"dibujos": 185,
+			"milesDeTriangulos": 177
+		},
+		"ahora inicio": {
+			"msPorCuadro": 150,
+			"dibujos": 233,
+			"milesDeTriangulos": 104
+		},
+		"ahora casita": {
+			"msPorCuadro": 167,
+			"dibujos": 185,
+			"milesDeTriangulos": 81
+		},
+		"ahora pueblo puente": {
+			"msPorCuadro": 317,
+			"dibujos": 488,
+			"milesDeTriangulos": 320
+		},
+		"errores": [
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed."
+		]
 	},
 	"cel-acostado": {
-		"msHastaJugar": 410,
-		"cuadricula": [
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			}
-		],
-		"boton": [
-			{
-				"ancho": 40,
-				"alto": 44.4,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			}
-		],
+		"msHastaJugar": 425,
+		"antes inicio": {
+			"msPorCuadro": 350,
+			"dibujos": 283,
+			"milesDeTriangulos": 262
+		},
+		"antes casita": {
+			"msPorCuadro": 267,
+			"dibujos": 235,
+			"milesDeTriangulos": 241
+		},
+		"ahora inicio": {
+			"msPorCuadro": 217,
+			"dibujos": 283,
+			"milesDeTriangulos": 107
+		},
+		"ahora casita": {
+			"msPorCuadro": 150,
+			"dibujos": 234,
+			"milesDeTriangulos": 102
+		},
 		"errores": []
 	},
 	"cel-320": {
-		"msHastaJugar": 389,
-		"cuadricula": [
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			},
-			{
-				"ancho": 38,
-				"alto": 42.2,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": 2,
-				"textoDentro": true
-			}
-		],
-		"boton": [
-			{
-				"ancho": 40,
-				"alto": 44.4,
-				"razon": 1.109,
-				"dentro": true,
-				"aire": null,
-				"textoDentro": null
-			}
-		],
-		"errores": []
+		"msHastaJugar": 376,
+		"antes inicio": {
+			"msPorCuadro": 50,
+			"dibujos": 105,
+			"milesDeTriangulos": 65
+		},
+		"ahora inicio": {
+			"msPorCuadro": 33,
+			"dibujos": 106,
+			"milesDeTriangulos": 39
+		},
+		"ahora pueblo puente": {
+			"msPorCuadro": 83,
+			"dibujos": 145,
+			"milesDeTriangulos": 102
+		},
+		"errores": [
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.",
+			"THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed."
+		]
 	}
 }
