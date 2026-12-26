@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MATERIALES } from '@myria/nucleo';
-import { cubo, LADO_CUBO } from './cubo';
+import { ALTO_CUBO, ANCHO_CUBO, cubo } from './cubo';
 
-const N = LADO_CUBO;
+const [N, H] = [ANCHO_CUBO, ALTO_CUBO];
 const alfa = (id: number, x: number, y: number) => cubo(id).d[(y * N + x) * 4 + 3];
 const tono = (id: number) => {
 	const { d } = cubo(id);
@@ -15,15 +15,26 @@ const tono = (id: number) => {
 describe('el cubo de la barra', () => {
 	test('todos los materiales tienen el suyo, con las esquinas del lienzo libres', () => {
 		for (const { id } of MATERIALES) {
-			for (const [x, y] of [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1]]) expect(alfa(id, x, y)).toBe(0);
-			expect(alfa(id, N / 2, N / 2)).toBeGreaterThan(0);
+			for (const [x, y] of [[0, 0], [N - 1, 0], [0, H - 1], [N - 1, H - 1]]) expect(alfa(id, x, y)).toBe(0);
+			expect(alfa(id, N / 2, H >> 1)).toBeGreaterThan(0);
+		}
+	});
+
+	test('tiene las proporciones de un cubo: más alto que ancho, ni achatado ni estirado', () => {
+		for (const { id } of MATERIALES) {
+			const { d } = cubo(id);
+			const llenos = Array.from({ length: N * H }, (_, i) => i).filter((i) => d[i * 4 + 3]);
+			const [xs, ys] = [llenos.map((i) => i % N), llenos.map((i) => Math.floor(i / N))];
+			const mide = (v: number[]) => v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b)) + 1;
+			// Rombo de dos por uno: ancho √2, alto √2/2 + cos 30°.
+			expect(Math.abs(mide(ys) / mide(xs) - (Math.SQRT1_2 + Math.cos(Math.PI / 6)) / Math.SQRT2)).toBeLessThan(0.03);
 		}
 	});
 
 	test('las tres caras se juntan sin rendijas', () => {
 		for (const { id } of MATERIALES)
 			for (let x = 2; x < N - 2; x++) {
-				const llenas = Array.from({ length: N }, (_, y) => y).filter((y) => alfa(id, x, y));
+				const llenas = Array.from({ length: H }, (_, y) => y).filter((y) => alfa(id, x, y));
 				expect([id, x, llenas.length]).toEqual([id, x, llenas[llenas.length - 1] - llenas[0] + 1]);
 			}
 	});
@@ -36,7 +47,7 @@ describe('el cubo de la barra', () => {
 
 	test('el jade lleva pasto arriba y tierra a los lados; el vidrio deja ver', () => {
 		const px = (id: number, x: number, y: number) => [...cubo(id).d.subarray((y * N + x) * 4, (y * N + x) * 4 + 4)];
-		const [r, g] = px(3, 32, 47);
+		const [r, g] = px(3, 32, 54);
 		expect(g).toBeGreaterThan(r);
 		const [r2, g2] = px(3, 16, 14);
 		expect(r2).toBeGreaterThan(g2);

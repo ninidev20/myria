@@ -844,7 +844,7 @@
 						aria-expanded={materiales}
 						onclick={() => (materiales = !materiales)}
 					>
-						<CuboBloque id={RANURAS[ranura].id} lado={44} />
+						<CuboBloque id={RANURAS[ranura].id} ancho={40} />
 					</button>
 				{/if}
 			</div>
@@ -1318,7 +1318,7 @@
 
 	.cuadricula .ranura {
 		width: 70px;
-		height: 72px;
+		height: 78px;
 		display: grid;
 		gap: 2px;
 		place-items: center;
@@ -1635,6 +1635,12 @@
 
 	@media (orientation: landscape) and (min-width: 620px) and (max-height: 550px) and (pointer: coarse) {
 		.tactil {
+			bottom: max(12px, env(safe-area-inset-bottom));
+		}
+
+		/* Acostado no cabe encima de los botones: va a su lado. */
+		.cuadricula {
+			right: calc(max(14px, env(safe-area-inset-right)) + 122px);
 			bottom: max(12px, env(safe-area-inset-bottom));
 		}
 	}

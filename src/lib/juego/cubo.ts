@@ -1,14 +1,18 @@
 // El cubo de cada bloque para la barra y los botones: el mismo pixel art del bloque puesto, con la
 // misma luz y el mismo tono de la escena, visto en tres cuartos. TypeScript puro, sin DOM.
 //
-// Cada cara es un bloque entero de su textura, píxel por píxel (32 × 32): arriba un rombo de dos
-// por uno y a los lados dos paralelogramos. Todo junto mide 64 × 64.
+// Arriba, un rombo de dos por uno (64 × 32) con un bloque entero de su textura, píxel por píxel. A
+// los lados, dos paralelogramos. Con ese rombo la cámara mira 30° hacia abajo, y entonces el lado
+// de un cubo se ve de 32·√2·cos 30° = 39 píxeles: con 32 saldría achatado. Todo junto: 64 × 71.
 import { AMBAR, BASALTO, JADE, MARFIL, PIZARRA, VIDRIO } from '@myria/nucleo';
 import { LUZ } from './luz';
 import { CANTO, Lienzo, pintar, POR_METRO, type NombreTextura, type RGB } from './pixeles';
 
-export const LADO_CUBO = 64;
+export const ANCHO_CUBO = 64;
+export const ALTO_CUBO = 71;
 const M = POR_METRO;
+/** Filas de cada lado: las 39 que se ven y una que tapa el rombo, para que no quede rendija. */
+const H = ALTO_CUBO - M + 1;
 
 type Bloque = {
 	arriba: NombreTextura;
@@ -84,7 +88,7 @@ function encima(l: Lienzo, x: number, y: number, { c, a }: Muestra, fuerza = 1) 
 const labio = (u: number) => 6 + Math.round(0.8 * Math.sin(u * 0.42) + 0.6 * Math.cos(u * 0.9));
 
 function dibujar(id: number): Lienzo {
-	const l = new Lienzo(LADO_CUBO, LADO_CUBO, false);
+	const l = new Lienzo(ANCHO_CUBO, ALTO_CUBO, false);
 	const b = BLOQUES[id] ?? BLOQUES[1];
 	const lado = (derecha: boolean, u: number, v: number): Muestra => {
 		const luz = derecha ? CARAS.derecha : CARAS.izquierda;
@@ -93,19 +97,19 @@ function dibujar(id: number): Lienzo {
 		if (bajo < 0) return muestra(b.arriba, b.trozo, u, v, luz, bajo === -1 ? 0.6 : 1);
 		// La tierra va metida bajo el pasto: sombra justo debajo y un píxel menos en las orillas.
 		const orilla = derecha ? u === M - 1 : u === 0;
-		return orilla || v === 0 ? { c: [0, 0, 0], a: 0 } : muestra(b.lados, b.trozo, u, v, luz, bajo < 2 ? 0.55 : 1);
+		return orilla ? { c: [0, 0, 0], a: 0 } : muestra(b.lados, b.trozo, u, v, luz, bajo < 2 ? 0.55 : 1);
 	};
-	// `y` crece hacia arriba: el rombo ocupa las filas 31 a 62 y los lados, las de abajo.
+	// `y` crece hacia arriba: los lados van abajo y el rombo ocupa las 32 filas de arriba.
 	const lados = (atras: boolean, fuerza: number) => {
 		for (const derecha of [false, true])
 			for (let u = 0; u < M; u++) {
 				const pie = (derecha !== atras ? u : M - 1 - u) >> 1;
-				for (let v = 0; v < M; v++) encima(l, derecha ? M + u : u, pie + v + (atras ? 16 : 0), lado(derecha, u, v), fuerza);
+				for (let y = 0; y < H; y++) encima(l, derecha ? M + u : u, pie + y + (atras ? 16 : 0), lado(derecha, u, Math.floor((y * M) / H)), fuerza);
 			}
 	};
 	const rombo = (dy: number, fuerza: number) => {
 		for (let y = 0; y < M; y++)
-			for (let x = 0; x < LADO_CUBO; x++) {
+			for (let x = 0; x < ANCHO_CUBO; x++) {
 				const [a, c] = [(x + 0.5 - M) / 2, y + 0.5];
 				const [u, w] = [c + a, c - a];
 				if (u < 0 || w < 0 || u >= M || w >= M) continue;
@@ -119,7 +123,7 @@ function dibujar(id: number): Lienzo {
 		lados(true, 0.45);
 	}
 	lados(false, 1);
-	rombo(M - 1, 1);
+	rombo(H - 1, 1);
 	return l;
 }
 
