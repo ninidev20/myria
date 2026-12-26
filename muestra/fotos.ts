@@ -80,7 +80,18 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 				if (sitio === 'inicio' || sitio === 'casita') datos[`${clave} ${sitio}`] = { msPorCuadro: await medirMs(p), ...(await pesoDelCuadro(p)) };
 			}
 		}
+		if (o.viewport.width < 800) {
+			// En celular la barra es un botón: el material en la mano y la cuadrícula para elegir.
+			await p.locator('button.modo').click();
+			await p.getByRole('button', { name: /^Material:/ }).click();
+			await p.waitForTimeout(600);
+			await p.screenshot({ path: `${SALIDA}/${nombre}-materiales-ahora.png` });
+			await p.locator('.cuadricula').getByRole('button', { name: 'Cerámica ámbar' }).click();
+			await p.waitForTimeout(600);
+			await p.screenshot({ path: `${SALIDA}/${nombre}-material-en-mano-ahora.png` });
+		}
 		if (nombre === 'pc') {
+			await p.locator('.bandeja').screenshot({ path: `${SALIDA}/pc-barra-ahora.png` });
 			// Poner un bloque de cada material frente a la casita y tercera persona.
 			await p.keyboard.press('KeyV');
 			await p.waitForTimeout(6000);
