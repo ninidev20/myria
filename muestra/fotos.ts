@@ -1,0 +1,91 @@
+// Abre la muestra en un Chrome de verdad y fotografía los mismos sitios antes y ahora, en PC y en
+// celular. De paso prueba el interruptor, caminar y poner un bloque.
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { medirFps, pesoDelCuadro, vigilarLienzo } from '../pruebas/comun';
+import { abrirNavegador } from '../pruebas/navegador';
+
+const SALIDA = resolve(import.meta.dir, '../capturas/muestra');
+mkdirSync(SALIDA, { recursive: true });
+const pagina = Bun.file(resolve(import.meta.dir, 'salida/index.html'));
+const servidor = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response(pagina, { headers: { 'content-type': 'text/html' } }) });
+const navegador = await abrirNavegador();
+
+type Sitio = [nombre: string, x: number, y: number, z: number, giro: number, inclinacion: number];
+const SITIOS: Sitio[] = [
+	['inicio', 0, 0, 10.65, -0.09, 0],
+	['casita', -0.9, 0, 9.2, -1.05, 0.12],
+	['muestrario', -6.3, 0, 9.3, 0, -0.12],
+	['de-cerca', 2.4, 0, 7, -1.5, 0.05],
+	['arbol-y-arco', -2.2, 1, -1.2, 0.35, 0.1],
+	['desde-arriba', -0.6, 2, -5.6, 3.5, -0.18]
+];
+const PANTALLAS = [
+	{ nombre: 'pc', calidad: 'alto', sitios: SITIOS, o: { viewport: { width: 1280, height: 720 } } },
+	{ nombre: 'cel', calidad: 'medio', sitios: SITIOS.slice(0, 5), o: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
+	{ nombre: 'cel-acostado', calidad: 'medio', sitios: SITIOS.slice(0, 2), o: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
+	{ nombre: 'cel-320', calidad: 'bajo', sitios: SITIOS.slice(0, 1), o: { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } }
+];
+const informe: Record<string, unknown> = {};
+let mal = 0;
+for (const { nombre, calidad, sitios, o } of PANTALLAS) {
+	const errores: string[] = [];
+	const ctx = await navegador.newContext(o);
+	ctx.on('console', (m) => ['error', 'warning'].includes(m.type()) && errores.push(m.text()));
+	ctx.on('weberror', (e) => errores.push(String(e.error())));
+	await ctx.addInitScript((c) => {
+		localStorage.setItem('myria.calidad', c);
+		localStorage.setItem('myria.ayuda-al-entrar', 'no');
+	}, calidad);
+	await ctx.addInitScript(vigilarLienzo);
+	const p = await ctx.newPage();
+	const datos: Record<string, unknown> = {};
+	try {
+		await p.goto(`http://127.0.0.1:${servidor.port}/`);
+		await p.waitForFunction(() => performance.getEntriesByName('myria:jugable').length > 0, null, { timeout: 60_000 });
+		datos.msHastaJugar = await p.evaluate(() => Math.round(performance.getEntriesByName('myria:jugable')[0].startTime));
+		await p.screenshot({ path: `${SALIDA}/${nombre}-0-primer-cuadro.png` });
+		for (const cual of ['Antes', 'Pixel art'] as const) {
+			await p.getByRole('button', { name: cual, exact: true }).click();
+			const clave = cual === 'Antes' ? 'antes' : 'ahora';
+			await p.waitForFunction((c) => (window as any).muestra.lista?.[c], clave, { timeout: 90_000 });
+			for (const [sitio, x, y, z, giro, incl] of sitios) {
+				await p.evaluate(
+					([x, y, z, giro, incl]) => {
+						const { partida } = (window as any).muestra;
+						Object.assign(partida.jugador.pos, { x, y, z });
+						Object.assign(partida.jugador.vel, { x: 0, y: 0, z: 0 });
+						partida.mirar(giro, incl);
+					},
+					[x, y, z, giro, incl]
+				);
+				await p.waitForTimeout(1500);
+				await p.screenshot({ path: `${SALIDA}/${nombre}-${sitio}-${clave}.png` });
+				if (sitio === 'inicio') datos[clave] = { fps: await medirFps(p, 4000), ...(await pesoDelCuadro(p)) };
+			}
+		}
+		if (nombre === 'pc') {
+			// Poner un bloque de cada material frente a la casita y tercera persona.
+			await p.keyboard.press('KeyV');
+			await p.waitForTimeout(6000);
+			await p.screenshot({ path: `${SALIDA}/pc-tercera-ahora.png` });
+			const antes = await p.evaluate(() => ({ ...(window as any).muestra.partida.jugador.pos }));
+			await p.keyboard.down('KeyW');
+			await p.waitForTimeout(1500);
+			await p.keyboard.up('KeyW');
+			const despues = await p.evaluate(() => ({ ...(window as any).muestra.partida.jugador.pos }));
+			datos.camino = Math.hypot(despues.x - antes.x, despues.z - antes.z).toFixed(1);
+		}
+	} catch (e) {
+		errores.push(String(e));
+		await p.screenshot({ path: `${SALIDA}/${nombre}-falla.png` }).catch(() => {});
+	}
+	await ctx.close();
+	informe[nombre] = { ...datos, errores };
+	if (errores.length) mal++;
+	console.log(nombre, JSON.stringify(informe[nombre]));
+}
+await navegador.close();
+await servidor.stop(true);
+await Bun.write(`${SALIDA}/informe.json`, JSON.stringify(informe, null, '\t'));
+process.exit(mal ? 1 : 0);
