@@ -11,7 +11,7 @@
 //   bloque puesto: con el sol de frente la pizarra se pone verdosa.
 import { AMBAR, BASALTO, JADE, MARFIL, PIZARRA, VIDRIO } from '@myria/nucleo';
 import { LUZ } from './luz';
-import { CANTO, columnas, Lienzo, pintar, POR_METRO, promedio, type NombreTextura, type RGB } from './pixeles';
+import { CANTO, columnas, Lienzo, pintar, POR_METRO, type NombreTextura, type RGB } from './pixeles';
 
 export const ANCHO_CUBO = 40;
 export const ALTO_CUBO = 44;
@@ -33,7 +33,7 @@ type Bloque = {
 const igual = (t: NombreTextura, trozo: Bloque['trozo'], mas: Partial<Bloque> = {}): Bloque => ({ arriba: t, lados: t, trozo, ...mas });
 const BLOQUES: Record<number, Bloque> = {
 	[MARFIL]: igual('marfil', [0, 3]),
-	[PIZARRA]: igual('pizarra', [3, 1], { hiladas: true }),
+	[PIZARRA]: igual('pizarra', [1, 2], { hiladas: true }),
 	[JADE]: { arriba: 'pasto', lados: 'tierra', trozo: [1, 2], labio: true },
 	[AMBAR]: igual('ambar', [1, 1], { hiladas: true }),
 	[BASALTO]: igual('basalto', [1, 1]),
@@ -109,9 +109,12 @@ function ladrillos(t: NombreTextura, [bx, by]: Bloque['trozo'], alto: number, fi
 	const junta = en(0, 0);
 	const esJunta = (c: number[]) => c.every((v, q) => v === junta[q]);
 	const hilada = alto / 4;
-	// De lejos los ladrillos de un muro se ven parejos: cada uno guarda la mitad de su diferencia.
-	const medio = promedio(l);
-	const suave = (c: number[]) => c.map((v, q) => Math.round((v + medio[q]) / 2));
+	// Tan chicos, un ladrillo muy claro junto a uno muy oscuro se lee como mancha: se acercan un poco
+	// al tono medio de los ladrillos (sin contar las juntas).
+	const medio = [0, 0, 0];
+	let n = 0;
+	for (let i = 0; i < l.d.length; i += 4) if (!esJunta([l.d[i], l.d[i + 1], l.d[i + 2]])) (n++, medio.forEach((_, q) => (medio[q] += l.d[i + q])));
+	const suave = (c: number[]) => c.map((v, q) => Math.round(v * 0.65 + (medio[q] / n) * 0.35));
 	for (let h = 0; h < 4; h++) {
 		const cortes = Array.from({ length: P }, (_, x) => x).filter((x) => [3, 4, 5, 6].every((y) => esJunta(en(x, h * 8 + y))));
 		const bordes = [-1, ...cortes, P];

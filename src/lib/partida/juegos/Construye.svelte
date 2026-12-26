@@ -600,13 +600,13 @@
 		display: grid;
 		place-items: center;
 		padding: 0;
-		background: #203044;
+		background: #101a29;
 		box-shadow: none;
 	}
 
 	.ranura.activa {
 		border: 2px solid #f4b81c;
-		background: #374658;
+		background: #1f2d41;
 	}
 
 	.ranura b {
