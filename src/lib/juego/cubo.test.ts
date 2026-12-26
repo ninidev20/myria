@@ -39,6 +39,20 @@ describe('el cubo de la barra', () => {
 			}
 	});
 
+	test('la pizarra es azul petróleo, no verdosa, y conserva sus juntas oscuras', () => {
+		const [r, g, b] = tono(2);
+		expect(b).toBeGreaterThan(g);
+		expect(g).toBeGreaterThan(r);
+		// En la cara derecha, la columna del medio cruza las cuatro hiladas: hay cuatro juntas.
+		const { d } = cubo(2);
+		const luz = Array.from({ length: 24 }, (_, v) => {
+			const i = ((v + 5) * N + 30) * 4;
+			return d[i] + d[i + 1] + d[i + 2];
+		});
+		const corte = (Math.max(...luz) + Math.min(...luz)) / 3;
+		expect(luz.filter((v, k) => v < corte && !(luz[k - 1] < corte)).length).toBe(4);
+	});
+
 	test('no se confunden entre ellos', () => {
 		for (const a of MATERIALES)
 			for (const b of MATERIALES)
@@ -47,10 +61,10 @@ describe('el cubo de la barra', () => {
 
 	test('el jade lleva pasto arriba y tierra a los lados; el vidrio deja ver', () => {
 		const px = (id: number, x: number, y: number) => [...cubo(id).d.subarray((y * N + x) * 4, (y * N + x) * 4 + 4)];
-		const [r, g] = px(3, 32, 54);
+		const [r, g] = px(3, 20, 34);
 		expect(g).toBeGreaterThan(r);
-		const [r2, g2] = px(3, 16, 14);
+		const [r2, g2] = px(3, 10, 8);
 		expect(r2).toBeGreaterThan(g2);
-		expect(px(6, 16, 24)[3]).toBeLessThan(255);
+		expect(px(6, 10, 16)[3]).toBeLessThan(255);
 	});
 });
