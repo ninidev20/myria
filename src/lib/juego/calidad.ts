@@ -39,8 +39,8 @@ export type Perfil = {
 
 export const PERFILES: Record<Calidad, Perfil> = {
 	bajo: { pixeles: 1, megapixeles: 1, antialias: false, anisotropia: 1, sombras: 0, sombraSuave: false, plantas: false, pasto: 1.5, flores: 0.12, nubes: 0.3, cesped: 'bajo' },
-	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, anisotropia: 2, sombras: 1024, sombraSuave: false, plantas: true, pasto: 4, flores: 0.35, nubes: 0.8, cesped: 'medio' },
-	alto: { pixeles: 2, megapixeles: 4, antialias: true, anisotropia: 4, sombras: 2048, sombraSuave: true, plantas: true, pasto: 7, flores: 0.5, nubes: 1, cesped: 'alto' }
+	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, anisotropia: 2, sombras: 1024, sombraSuave: false, plantas: true, pasto: 3, flores: 0.35, nubes: 0.8, cesped: 'medio' },
+	alto: { pixeles: 2, megapixeles: 4, antialias: true, anisotropia: 4, sombras: 2048, sombraSuave: true, plantas: true, pasto: 5, flores: 0.5, nubes: 1, cesped: 'alto' }
 };
 
 export const esCalidad = (v: unknown): v is Calidad => typeof v === 'string' && (CALIDADES as readonly string[]).includes(v);
