@@ -2,7 +2,7 @@
 // celular. De paso prueba el interruptor, caminar y poner un bloque.
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { medirFps, pesoDelCuadro, vigilarLienzo } from '../pruebas/comun';
+import { pesoDelCuadro, vigilarLienzo } from '../pruebas/comun';
 import { abrirNavegador } from '../pruebas/navegador';
 
 const SALIDA = resolve(import.meta.dir, '../capturas/muestra');
@@ -26,6 +26,21 @@ const PANTALLAS = [
 	{ nombre: 'cel-acostado', calidad: 'medio', sitios: SITIOS.slice(0, 2), o: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
 	{ nombre: 'cel-320', calidad: 'bajo', sitios: SITIOS.slice(0, 1), o: { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } }
 ];
+/** Milisegundos por cuadro (mediana): por software son pocos cuadros y contarlos por segundo no afina. */
+const medirMs = (p: import('playwright-core').Page) =>
+	p.evaluate(
+		() =>
+			new Promise<number>((listo) => {
+				const t: number[] = [];
+				const paso = (a: number) => {
+					t.push(a);
+					if (t.length < 22) return requestAnimationFrame(paso);
+					const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
+					listo(Math.round(d[d.length >> 1]));
+				};
+				requestAnimationFrame(paso);
+			})
+	);
 const informe: Record<string, unknown> = {};
 let mal = 0;
 for (const { nombre, calidad, sitios, o } of PANTALLAS) {
@@ -61,7 +76,7 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 				);
 				await p.waitForTimeout(1500);
 				await p.screenshot({ path: `${SALIDA}/${nombre}-${sitio}-${clave}.png` });
-				if (sitio === 'inicio') datos[clave] = { fps: await medirFps(p, 4000), ...(await pesoDelCuadro(p)) };
+				if (sitio === 'inicio' || sitio === 'casita') datos[`${clave} ${sitio}`] = { msPorCuadro: await medirMs(p), ...(await pesoDelCuadro(p)) };
 			}
 		}
 		if (nombre === 'pc') {

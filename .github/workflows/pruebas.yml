@@ -14,29 +14,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: npm install --global bun@1.4.4
       - run: bun install --frozen-lockfile
+      - run: bunx svelte-kit sync
       - run: bun muestra/construir.ts
       - run: bun muestra/fotos.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fotos, path: capturas/muestra/ }
-  medir:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with: { path: ahora }
-      - uses: actions/checkout@v4
-        with: { path: antes, ref: main }
-      - run: npm install --global bun@1.4.4
-      - run: |
-          mkdir -p medidas
-          for v in antes ahora; do (cd $v && bun install --frozen-lockfile && bun run build) >/dev/null 2>&1; done
-          for i in 1 2 3; do for v in antes ahora; do (cd $v && bun run probar isla aventura; cp capturas/probador/informe.json ../medidas/medida-$v-$i.json; mkdir -p ../medidas; cp capturas/probador/isla-1-jugable.png ../medidas/$v-1-jugable.png; cp capturas/probador/aventura-03-pueblo.png ../medidas/$v-pueblo.png; cp capturas/probador/aventura-06*.png ../medidas/$v-comerciante.png) || true; done; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: medidas, path: medidas/ }
   guardar:
-    needs: [fotos, medir]
+    needs: fotos
     if: always()
     runs-on: ubuntu-latest
     permissions:
