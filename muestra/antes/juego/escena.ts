@@ -672,10 +672,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		for (const c of kit.colocaciones) {
 			if (c.pieza !== 'planta' || !c.sprite || !PLANTAS[c.sprite]) continue;
 			plantas.add(planta(c, PLANTAS[c.sprite], materiales.get(c.sprite)!, guardar));
+		}
 		for (const m of materiales.values()) {
 			mecer(m, viento, 0.12);
 			m.needsUpdate = true;
-		}
 		}
 		decorado.add(plantas);
 	}

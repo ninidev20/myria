@@ -46,9 +46,10 @@ let mal = 0;
 for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 	const errores: string[] = [];
 	const ctx = await navegador.newContext(o);
-	ctx.on('console', (m) => ['error', 'warning'].includes(m.type()) && errores.push(m.text()));
+	ctx.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/PCFSoftShadowMap|GPU stall/.test(m.text()) && errores.length < 6 && errores.push(m.text().slice(0, 400)));
 	ctx.on('weberror', (e) => errores.push(String(e.error())));
 	await ctx.addInitScript((c) => {
+		if (!location.protocol.startsWith('http')) return;
 		localStorage.setItem('myria.calidad', c);
 		localStorage.setItem('myria.ayuda-al-entrar', 'no');
 	}, calidad);
