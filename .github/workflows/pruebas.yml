@@ -49,7 +49,9 @@ jobs:
           sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git worktree add -q --orphan -b capturas-muestra ../fotos
+          git fetch -q origin capturas-muestra && git worktree add -q -B capturas-muestra ../fotos origin/capturas-muestra \
+            || git worktree add -q --orphan -b capturas-muestra ../fotos
+          git -C ../fotos rm -rqf --ignore-unmatch .
           mogrify -format jpg -quality 82 bajado/*.png
           cp bajado/*.jpg bajado/*.json ../fotos/
-          cd ../fotos && git add -A && git commit -qm "Capturas de la muestra ${GITHUB_SHA::7} [skip ci]" && git push -qf origin capturas-muestra
+          cd ../fotos && git add -A && git commit -qm "Capturas de la muestra ${GITHUB_SHA::7} [skip ci]" && git push -q origin capturas-muestra
