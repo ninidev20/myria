@@ -765,7 +765,7 @@ function geometriaCristal() {
 		[-0.22, 0.16, 0.62, 0.17, 0.3, 0.42],
 		[0.02, -0.26, 0.55, 0.16, -0.5, 0.05]
 	]) {
-		const g = new THREE.OctahedronGeometry(1).toNonIndexed();
+		const g = new THREE.OctahedronGeometry(1);
 		const pos = g.getAttribute('position');
 		e.set(ix, 0, iz);
 		for (let i = 0; i < pos.count; i++) {
