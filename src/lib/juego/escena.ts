@@ -29,7 +29,8 @@ import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamar
 import type { Vista } from './preferencias';
 import { PERFILES, resolucion, type Calidad, type Perfil } from './calidad';
 import { ARCO_V2, arbolPara } from './modelos-v2';
-import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, esPlanta, MATERIALES_KIT, PLANTAS } from './kit';
+import { LUZ } from './luz';
+import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, esPlanta, PLANTAS, TEXTURA_KIT } from './kit';
 import { crearNubes, type Nubes } from './nubes';
 import { abrirArteFaro } from './arte-faro';
 import { crearRotulos, type Pieza, type Rotulo } from './rotulos';
@@ -38,7 +39,7 @@ import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Vi
 import { DETALLES } from './cesped';
 import { crearUmbralEscena, type EscenaUmbral } from './umbral-escena';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
-import { LADO_TEXTURA, POR_METRO, type NombreTextura } from './pixeles';
+import { CANTO, LADO_TEXTURA, POR_METRO, type NombreTextura } from './pixeles';
 import { METROS, tenir, texturaPixel, texturaPlanta } from './texturas';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
@@ -111,13 +112,8 @@ export type Marca = {
 };
 export type { Pieza, Rotulo };
 
-const LUZ = {
-	sol: { color: '#FFE0A3', hacia: new THREE.Vector3(0.59503, 0.32557, -0.73481), intensidad: 3 },
-	cielo: { arriba: '#DBD0FF', abajo: '#A78BB2', intensidad: 1.9 },
-	relleno: { color: '#FFE7C7', hacia: new THREE.Vector3(-0.24, 0.48, 0.84).normalize(), intensidad: 0.55 },
-	niebla: { color: '#B2A0CF', inicio: 23, fin: 77 },
-	seleccion: '#F8F0DC'
-};
+const HACIA_SOL = new THREE.Vector3(...LUZ.sol.hacia);
+const HACIA_RELLENO = new THREE.Vector3(...LUZ.relleno.hacia).normalize();
 
 /** Color base (sRGB) de las piedras de las piezas, para teñir la textura de piedra crema. */
 const PIEDRAS: Record<string, string> = { 'piedra-crema': '#E1CAA4', 'piedra-calida': '#D3BE9B', 'piedra-natural': '#C6B590' };
@@ -165,7 +161,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		medio: { value: new THREE.Color('#C9A6CF') },
 		horizonte: { value: horizonte },
 		abajo: { value: new THREE.Color(LUZ.niebla.color) },
-		sol: { value: LUZ.sol.hacia.clone() },
+		sol: { value: HACIA_SOL.clone() },
 		tiempo: { value: 0 }
 	};
 	const cielo = new THREE.Mesh(
@@ -226,10 +222,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		: new THREE.Vector3();
 	const radio = limites ? Math.hypot(limites[1][0] - limites[0][0], limites[1][2] - limites[0][2]) / 2 + 2 : 20;
 	sol.target.position.copy(centro);
-	sol.position.copy(centro).addScaledVector(LUZ.sol.hacia, 80);
+	sol.position.copy(centro).addScaledVector(HACIA_SOL, 80);
 	Object.assign(sol.shadow.camera, { left: -radio, right: radio, top: radio, bottom: -radio, near: 1, far: 180 });
 	relleno.target.position.copy(centro);
-	relleno.position.copy(centro).addScaledVector(LUZ.relleno.hacia, 40);
+	relleno.position.copy(centro).addScaledVector(HACIA_RELLENO, 40);
 
 	// --- Materiales: uno por superficie del kit, compartidos por todos los sectores, y su copia
 	// «cubierta» para el piso bajo losas, peldaños y poza (se dibuja un poco hacia atrás). ---
@@ -241,9 +237,9 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	};
 	const superficies = new Map<Superficie, Triplanar[]>();
 	for (const s of SUPERFICIES) {
-		const m = MATERIALES_KIT[s];
-		const par = [false, true].map((atras) => materialTriplanar({ mapa: mapa(m.textura), canto: m.canto, ao: true, atras }));
-		for (const t of par) guardar(t.material);
+		const t = TEXTURA_KIT[s];
+		const par = [false, true].map((atras) => materialTriplanar({ mapa: mapa(t), canto: CANTO[t] ?? 0, ao: true, atras }));
+		for (const p of par) guardar(p.material);
 		superficies.set(s, par);
 	}
 	const listaOpaca = [0, 1].flatMap((i) => SUPERFICIES.map((s) => superficies.get(s)![i].material));
@@ -397,7 +393,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			escena.remove(nubes.objeto);
 			nubes.dispose();
 		}
-		nubes = crearNubes(centro, LUZ.sol.hacia, perfil.nubes, horizonte);
+		nubes = crearNubes(centro, HACIA_SOL, perfil.nubes, horizonte);
 		escena.add(nubes.objeto);
 	}
 

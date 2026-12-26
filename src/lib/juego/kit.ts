@@ -10,15 +10,15 @@ import { RUTA_MODELOS_V2 } from './modelos-v2';
 export const RUTA_KIT = '/arte/umbral';
 const urlKit = (nombre: string) => archivo(`${RUTA_KIT}/${nombre}`);
 
-/** Qué dibujo de pixeles.ts lleva cada superficie y cuánto se marca el canto de sus bloques. */
-export const MATERIALES_KIT: Record<Superficie, { textura: NombreTextura; canto: number }> = {
-	'piedra-crema': { textura: 'marfil', canto: 0.9 },
-	'pizarra-verde-azulada': { textura: 'pizarra', canto: 0.5 },
-	'pasto-superior': { textura: 'pasto', canto: 0 },
-	'tierra-lateral': { textura: 'tierra', canto: 0 },
-	'arcilla-mostaza': { textura: 'ambar', canto: 0.5 },
-	'piedra-lila': { textura: 'basalto', canto: 0.5 },
-	'agua-turquesa': { textura: 'agua', canto: 0 }
+/** Qué dibujo de pixeles.ts lleva cada superficie. */
+export const TEXTURA_KIT: Record<Superficie, NombreTextura> = {
+	'piedra-crema': 'marfil',
+	'pizarra-verde-azulada': 'pizarra',
+	'pasto-superior': 'pasto',
+	'tierra-lateral': 'tierra',
+	'arcilla-mostaza': 'ambar',
+	'piedra-lila': 'basalto',
+	'agua-turquesa': 'agua'
 };
 
 /** Plantas del mapa: tamaño del plano en metros (32 píxeles por metro) y altura de la raíz. */

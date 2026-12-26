@@ -245,33 +245,31 @@ const PINTAR = {
 		return e.pintar(rampa('#1c3a47', '#2b5563', '#3a6f7c', '#4d8a94', '#6aa9ad', '#93cbc8'));
 	},
 
-	/** Pasto visto desde arriba: briznas en racimos, trébol y alguna florcita. */
+	/** Pasto visto desde arriba: manchas anchas y tranquilas, briznas sueltas, trébol y alguna florcita. */
 	pasto() {
 		const z = new Azar(23);
 		const e = new Escalones(N, 2);
-		const g = manchas(N, 16, 16, z);
-		const f = manchas(N, 4, 4, z);
+		const g = manchas(N, 32, 32, z);
+		const f = manchas(N, 8, 8, z);
 		cada((x, y) => {
-			const v = g(x, y) * 0.4 + f(x, y) * 0.6;
-			e.poner(x, y, v > 0.63 ? 3 : v < 0.35 ? 1 : 2);
+			const v = g(x, y) * 0.6 + f(x, y) * 0.4;
+			e.poner(x, y, v > 0.62 ? 3 : v < 0.36 ? 1 : 2);
 		});
-		for (let i = 0; i < 520; i++) {
-			// Brizna: punta clara, cuerpo medio y sombra al pie.
+		for (let i = 0; i < 230; i++) {
+			// Brizna: dos o tres píxeles un escalón más claros, con su sombra al pie.
 			const x = z.e(N);
 			const y = z.e(N);
 			const base = e.leer(x, y);
-			const h = 2 + z.e(3);
+			const h = 2 + z.e(2);
 			const l = z.e(3) - 1;
-			for (let k = 0; k < h; k++) e.poner(x + (k > h / 2 ? l : 0), y + k, base + 1);
-			e.poner(x + l, y + h, base + 2);
+			for (let k = 0; k < h; k++) e.poner(x + (k === h - 1 ? l : 0), y + k, base + 1);
 			e.poner(x + 1, y, base - 1);
 		}
-		const l = e.pintar(rampa('#336b35', '#47853a', '#5f9f42', '#7eb84d', '#a3cf62', '#cfe68a'));
-		const trebol = hex('#8ecb68');
-		const sombra = hex('#336b35');
-		for (let i = 0; i < 13; i++) l.sello(z.e(N), z.e(N), [' a a ', 'aabaa', ' bab ', ' aas '], { a: trebol, b: hex('#5f9f42'), s: sombra });
-		for (const c of ['#fff6de', '#ffd45e', '#fff6de', '#f4a9c4', '#fff6de'])
-			l.sello(z.e(N), z.e(N), [' p ', 'pcp', ' ps'], { p: hex(c), c: hex('#f0a93c'), s: sombra });
+		const l = e.pintar(rampa('#467f39', '#54903e', '#619e43', '#6fac49', '#82bb52', '#98ca60'));
+		const trebol = hex('#86c25c');
+		const sombra = hex('#467f39');
+		for (let i = 0; i < 8; i++) l.sello(z.e(N), z.e(N), [' a a ', 'aabaa', ' bab ', ' aas '], { a: trebol, b: hex('#619e43'), s: sombra });
+		for (const c of ['#fff6de', '#ffd45e', '#f4a9c4']) l.sello(z.e(N), z.e(N), [' p ', 'pcp', ' ps'], { p: hex(c), c: hex('#f0a93c'), s: sombra });
 		return l;
 	},
 
@@ -515,6 +513,9 @@ const PINTAR = {
 export type NombreTextura = keyof typeof PINTAR;
 export const TEXTURAS = Object.keys(PINTAR) as NombreTextura[];
 
+/** Cuánto se marca, en cada bloque, el canto de un píxel (luz arriba, sombra abajo). Sin nombre: nada. */
+export const CANTO: Partial<Record<NombreTextura, number>> = { marfil: 0.9, pizarra: 0.5, ambar: 0.5, basalto: 0.5 };
+
 const hechas = new Map<NombreTextura, Lienzo>();
 /** Una textura, pintada la primera vez que se pide. */
 export function pintar(nombre: NombreTextura): Lienzo {
@@ -538,6 +539,8 @@ export function promedio(l: Lienzo): RGB {
 // --- Plantas: dibujos sueltos sobre fondo transparente, a los mismos 32 píxeles por metro. ---
 
 const VERDES = rampa('#275234', '#336b35', '#4b8a3b', '#6fab48', '#9cca5e', '#d3e990');
+/** El pasto suelto usa los verdes del suelo, un poco más claros en la punta: así no hace ruido. */
+const MATAS = rampa('#467f39', '#54903e', '#64a146', '#7ab550', '#97c95f');
 const JADES = rampa('#1d4a4a', '#28685c', '#37896d', '#58ab7f', '#8ccd9a', '#c8efc0');
 
 /** Hoja que sale de (x, y) y se curva: ancha abajo y en punta, con luz por un lado. */
@@ -608,8 +611,8 @@ const PLANTAR = {
 			for (let k = 0; k < h; k++) {
 				const t = k / (h - 1);
 				const cx = x + Math.round(lado * t * t);
-				l.px(cx, k, VERDES[t < 0.25 ? b - 1 : t > 0.7 ? b + 1 : b]);
-				if (t < 0.55) l.px(cx + 1, k, VERDES[b - 1]);
+				l.px(cx, k, MATAS[t < 0.3 ? b - 1 : t > 0.8 ? b + 1 : b]);
+				if (t < 0.55) l.px(cx + 1, k, MATAS[b - 1]);
 			}
 		};
 		for (const [x, d, h, b] of [[3, -3, 6, 2], [12, 3, 7, 2], [5, -2, 9, 2], [10, 2, 10, 2], [7, 1, 12, 3], [8, -1, 8, 3], [6, -4, 5, 3], [11, 1, 5, 3]]) brizna(x, d, h, b);

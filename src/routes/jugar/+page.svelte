@@ -34,6 +34,7 @@
 		type Vista
 	} from '#lib/juego/preferencias.ts';
 	import { colaDeGuardado } from '#lib/mundos/guardado.ts';
+	import CuboBloque from '#lib/juego/CuboBloque.svelte';
 	import AyudaControles from '#lib/juego/AyudaControles.svelte';
 	import { avisoDeModo } from '#lib/juego/ayuda.ts';
 	import { almacenIndexedDB, type Almacen } from '#lib/mundos/almacen.ts';
@@ -839,12 +840,11 @@
 					<button
 						type="button"
 						class="material"
-						style="--color: {RANURAS[ranura].color}"
 						aria-label="Material: {RANURAS[ranura].nombre}. Cambiar"
 						aria-expanded={materiales}
 						onclick={() => (materiales = !materiales)}
 					>
-						<i></i>
+						<CuboBloque id={RANURAS[ranura].id} lado={44} />
 					</button>
 				{/if}
 			</div>
@@ -857,12 +857,11 @@
 						type="button"
 						class="ranura"
 						class:activa={i === ranura}
-						style="--color: {m.color}"
 						aria-label={m.nombre}
 						aria-pressed={i === ranura}
 						onclick={() => ((ranura = i), (materiales = false))}
 					>
-						<i></i><small>{m.nombre}</small>
+						<CuboBloque id={m.id} /><small>{m.nombre}</small>
 					</button>
 				{/each}
 			</div>
@@ -874,13 +873,12 @@
 					type="button"
 					class="ranura"
 					class:activa={i === ranura}
-					style="--color: {m.color}"
 					title={m.nombre}
 					aria-label={m.nombre}
 					aria-pressed={i === ranura}
 					onclick={() => (ranura = i)}
 				>
-					<b>{i + 1}</b><i></i>
+					<b>{i + 1}</b><CuboBloque id={m.id} />
 				</button>
 			{/each}
 		</div>
@@ -1239,18 +1237,8 @@
 		position: absolute;
 		top: 2px;
 		left: 5px;
-		font-size: 9px;
-	}
-
-	.ranura i {
-		background: var(--color);
-		width: 19px;
-		height: 19px;
-		border-radius: 4px;
-		box-shadow:
-			inset 2px 2px 0 #fff4,
-			inset -2px -2px 0 #0004;
-		transform: rotate(-10deg);
+		font-size: 10px;
+		text-shadow: 0 1px 2px #0b1422, 0 0 3px #0b1422;
 	}
 
 	.tactil {
@@ -1313,18 +1301,6 @@
 		background: #e9b23c;
 		color: #0b1422;
 		border-color: #fff3c4;
-	}
-
-	.material i,
-	.cuadricula i {
-		display: block;
-		width: 22px;
-		height: 22px;
-		border-radius: 5px;
-		background: var(--color);
-		box-shadow:
-			inset 2px 2px 0 #fff4,
-			inset -2px -2px 0 #0004;
 	}
 
 	.cuadricula {
