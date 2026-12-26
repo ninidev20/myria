@@ -57,6 +57,20 @@
 		color: #f8f0dc;
 		font: 600 14px/1 system-ui, sans-serif;
 	}
+	/* En el pueblo, debajo del objetivo y de la bolsa. */
+	.comparar.pueblo {
+		top: calc(142px + env(safe-area-inset-top, 0px));
+	}
+	@media (max-width: 380px) {
+		.comparar button {
+			padding: 0 9px;
+			font-size: 13px;
+			white-space: nowrap;
+		}
+		.comparar span {
+			display: none;
+		}
+	}
 	button {
 		min-height: 44px;
 		padding: 0 14px;
