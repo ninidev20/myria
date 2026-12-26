@@ -1,81 +1,81 @@
 {
 	"pc": {
-		"msHastaJugar": 642,
+		"msHastaJugar": 934,
 		"antes inicio": {
-			"msPorCuadro": 867,
+			"msPorCuadro": 1333,
 			"dibujos": 281,
 			"milesDeTriangulos": 466
 		},
 		"antes casita": {
-			"msPorCuadro": 583,
+			"msPorCuadro": 900,
 			"dibujos": 224,
 			"milesDeTriangulos": 318
 		},
 		"ahora inicio": {
-			"msPorCuadro": 450,
+			"msPorCuadro": 567,
 			"dibujos": 281,
-			"milesDeTriangulos": 160
+			"milesDeTriangulos": 157
 		},
 		"ahora casita": {
-			"msPorCuadro": 333,
+			"msPorCuadro": 400,
 			"dibujos": 224,
-			"milesDeTriangulos": 128
+			"milesDeTriangulos": 126
 		},
-		"camino": "1.0",
+		"camino": "0.9",
 		"errores": []
 	},
 	"cel": {
-		"msHastaJugar": 297,
+		"msHastaJugar": 404,
 		"antes inicio": {
-			"msPorCuadro": 217,
+			"msPorCuadro": 317,
 			"dibujos": 235,
 			"milesDeTriangulos": 259
 		},
 		"antes casita": {
-			"msPorCuadro": 233,
+			"msPorCuadro": 350,
 			"dibujos": 185,
 			"milesDeTriangulos": 177
 		},
 		"ahora inicio": {
-			"msPorCuadro": 150,
-			"dibujos": 235,
-			"milesDeTriangulos": 106
+			"msPorCuadro": 183,
+			"dibujos": 233,
+			"milesDeTriangulos": 104
 		},
 		"ahora casita": {
-			"msPorCuadro": 150,
+			"msPorCuadro": 200,
 			"dibujos": 185,
-			"milesDeTriangulos": 82
+			"milesDeTriangulos": 81
 		},
 		"errores": []
 	},
 	"cel-acostado": {
-		"msHastaJugar": 314,
+		"msHastaJugar": 435,
 		"antes inicio": {
-			"msPorCuadro": 283,
+			"msPorCuadro": 433,
 			"dibujos": 283,
 			"milesDeTriangulos": 262
 		},
 		"antes casita": {
-			"msPorCuadro": 200,
+			"msPorCuadro": 317,
 			"dibujos": 235,
 			"milesDeTriangulos": 241
 		},
 		"ahora inicio": {
-			"msPorCuadro": 183,
+			"msPorCuadro": 233,
 			"dibujos": 283,
-			"milesDeTriangulos": 109
+			"milesDeTriangulos": 107
 		},
 		"ahora casita": {
-			"msPorCuadro": 133,
-			"dibujos": 233,
-			"milesDeTriangulos": 103
+			"msPorCuadro": 183,
+			"dibujos": 234,
+			"milesDeTriangulos": 102
 		},
 		"errores": []
 	},
 	"cel-320": {
-		"msHastaJugar": 280,
+		"msHastaJugar": 361,
 		"antes inicio": {
-			"msPorCuadro": 33,
+			"msPorCuadro": 67,
 			"dibujos": 105,
 			"milesDeTriangulos": 65
 		},
