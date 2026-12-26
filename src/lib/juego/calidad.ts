@@ -25,7 +25,7 @@ export type Perfil = {
 	sombras: 0 | 1024 | 2048;
 	sombraSuave: boolean;
 	plantas: boolean;
-	/** Matas de pasto (cinco hojas cada una) por metro cuadrado de jade. */
+	/** Matas de pasto (dos planos cruzados cada una) por metro cuadrado de jade. */
 	pasto: number;
 	/** Flores por metro cuadrado de jade. */
 	flores: number;
@@ -37,8 +37,8 @@ export type Perfil = {
 
 export const PERFILES: Record<Calidad, Perfil> = {
 	bajo: { pixeles: 1, megapixeles: 1, antialias: false, sombras: 0, sombraSuave: false, plantas: false, pasto: 2, flores: 0.12, nubes: 0.3, cesped: 'bajo' },
-	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, sombras: 1024, sombraSuave: false, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8, cesped: 'medio' },
-	alto: { pixeles: 2, megapixeles: 4, antialias: true, sombras: 2048, sombraSuave: true, plantas: true, pasto: 22, flores: 1, nubes: 1, cesped: 'alto' }
+	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, sombras: 1024, sombraSuave: false, plantas: true, pasto: 6, flores: 0.6, nubes: 0.8, cesped: 'medio' },
+	alto: { pixeles: 2, megapixeles: 4, antialias: true, sombras: 2048, sombraSuave: true, plantas: true, pasto: 10, flores: 1, nubes: 1, cesped: 'alto' }
 };
 
 export const esCalidad = (v: unknown): v is Calidad => typeof v === 'string' && (CALIDADES as readonly string[]).includes(v);

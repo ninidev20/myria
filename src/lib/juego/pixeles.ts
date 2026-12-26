@@ -468,13 +468,13 @@ const PINTAR = {
 	talla() {
 		const z = new Azar(301);
 		const e = new Escalones(N, 3);
-		const g = manchas(N, 8, 8, z);
-		const f = manchas(N, 16, 16, z);
+		const g = manchas(N, 8, 4, z);
+		const f = manchas(N, 16, 8, z);
 		cada((x, y) => {
 			const v = g(x, y) * 0.5 + f(x, y) * 0.5;
-			e.poner(x, y, v > 0.62 ? 4 : v < 0.36 ? 2 : 3);
+			e.poner(x, y, v > 0.6 ? 4 : v < 0.3 ? 2 : 3);
 		});
-		for (let i = 0; i < 70; i++) {
+		for (let i = 0; i < 46; i++) {
 			const x = z.e(N);
 			const y = z.e(N);
 			e.poner(x, y, 1);
@@ -482,7 +482,7 @@ const PINTAR = {
 			e.poner(x, y - 1, 5);
 		}
 		for (let i = 0; i < 5; i++) grieta(e, z, z.e(N), z.e(N), 8 + z.e(8), 1, 5);
-		return e.pintar(rampa('#8a7f7c', '#a89c97', '#c9bdb4', '#e2d8cd', '#f3ebe0', '#ffffff'));
+		return e.pintar(rampa('#a0938e', '#bcafa7', '#dbd0c6', '#e6dcd1', '#f0e7dc', '#ffffff'));
 	},
 
 	/** Tablas de madera acostadas, de un cuarto de metro. */
