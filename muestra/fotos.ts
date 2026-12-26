@@ -120,7 +120,23 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 		if (nombre === 'pc') {
 			datos.barra = await medirCubos(p, '.bandeja');
 			await p.locator('.bandeja').screenshot({ path: `${SALIDA}/pc-barra-ahora.png` });
-			if (process.env.SOLO_BARRA) throw 'fin';
+			if (process.env.SOLO_BARRA) {
+				// Cada bloque suelto, puesto sobre una tarima al sol, visto desde donde se dibuja el icono.
+				for (let id = 1; id <= 6; id++) {
+					await p.evaluate((id) => {
+						const { partida } = (window as any).muestra;
+						for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) partida.terreno.poner(x, 10, z, 1);
+						partida.terreno.poner(0, 11, 0, id);
+						Object.assign(partida.jugador.pos, { x: 0.5 - 1.5, y: 11, z: 0.5 + 1.5 });
+						Object.assign(partida.jugador.vel, { x: 0, y: 0, z: 0 });
+						partida.mirar(-Math.PI / 4, -0.48);
+					}, id);
+					await p.waitForTimeout(2500);
+					await p.screenshot({ path: `${SALIDA}/pc-suelto-${id}.png` });
+				}
+				await p.locator('.bandeja').screenshot({ path: `${SALIDA}/pc-barra-ahora.png` });
+				throw 'fin';
+			}
 			// Poner un bloque de cada material frente a la casita y tercera persona.
 			await p.keyboard.press('KeyV');
 			await p.waitForTimeout(6000);
