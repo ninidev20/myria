@@ -125,8 +125,8 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 				for (let id = 1; id <= 6; id++) {
 					await p.evaluate((id) => {
 						const { partida } = (window as any).muestra;
-						for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) partida.terreno.poner(x, 10, z, 1);
-						partida.terreno.poner(0, 11, 0, id);
+						for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) partida.cambiar(x, 10, z, 1);
+						partida.cambiar(0, 11, 0, id);
 						Object.assign(partida.jugador.pos, { x: 0.5 - 1.5, y: 11, z: 0.5 + 1.5 });
 						Object.assign(partida.jugador.vel, { x: 0, y: 0, z: 0 });
 						partida.mirar(-Math.PI / 4, -0.48);
