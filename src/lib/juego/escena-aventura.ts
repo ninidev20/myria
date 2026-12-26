@@ -103,8 +103,8 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	// Las cajas llevan el mismo pixel art que los bloques, pegado a la pieza y teñido con su color.
 	const texturas = new Map<NombreTextura, THREE.Texture>();
 	const textura = (n: NombreTextura) => texturas.get(n) ?? (texturas.set(n, g(texturaPixel(n, 2))), texturas.get(n)!);
-	const deCaja = (n: NombreTextura, color: string, canto = 1) =>
-		g(materialTriplanar({ mapa: textura(n), color: tenir(new THREE.Color(color), n), pieza: true, canto }).material);
+	const deCaja = (n: NombreTextura, color: string, canto = 1, brillo?: { color: string; fuerza: number }) =>
+		g(materialTriplanar({ mapa: textura(n), color: tenir(new THREE.Color(color), n), pieza: true, canto, brillo }).material);
 	const madera = deCaja('madera', '#8a5a36');
 	const tabla = deCaja('madera', '#b98350');
 	const tablaClara = deCaja('madera', '#c9955f');
@@ -112,8 +112,8 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	const cajonClaro = deCaja('tablas', '#b98350');
 	const hierro = deCaja('talla', '#4c4b58');
 	const piedra = deCaja('talla', '#dccba9', 0.8);
-	const dorado = mate('#f0b03f', { roughness: 0.35, metalness: 0.25, emissive: '#8a5208', emissiveIntensity: 0.5 });
-	const luz = mate('#ffd98a', { emissive: '#ffb84d', emissiveIntensity: 1.6 });
+	const dorado = deCaja('cristal', '#f0b03f', 0.6, { color: '#8a5208', fuerza: 0.6 });
+	const luz = deCaja('talla', '#ffd98a', 1, { color: '#ffb84d', fuerza: 1.5 });
 	const lona = deCaja('tela', '#efb637', 0);
 	const lonaClara = deCaja('tela', '#f8e8bf', 0);
 	const papel = mate('#fbf3dd');
