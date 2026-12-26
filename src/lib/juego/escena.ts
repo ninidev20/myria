@@ -146,7 +146,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: perfil.antialias, powerPreference: 'high-performance' });
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.NeutralToneMapping;
-	const anisotropia = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+	const anisotropia = () => Math.min(perfil.anisotropia, renderer.capabilities.getMaxAnisotropy());
 
 	const escena = new THREE.Scene();
 	escena.fog = new THREE.Fog(LUZ.niebla.color, LUZ.niebla.inicio, LUZ.niebla.fin);
@@ -236,7 +236,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	const mapas = new Map<NombreTextura, THREE.Texture>();
 	const mapa = (nombre: NombreTextura) => {
 		let t = mapas.get(nombre);
-		if (!t) mapas.set(nombre, (t = guardar(texturaPixel(nombre, anisotropia))));
+		if (!t) mapas.set(nombre, (t = guardar(texturaPixel(nombre, anisotropia()))));
 		return t;
 	};
 	const superficies = new Map<Superficie, Triplanar[]>();
@@ -503,6 +503,11 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		renderer.shadowMap.enabled = conSombra;
 		renderer.shadowMap.type = perfil.sombraSuave ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 		sol.castShadow = conSombra;
+		for (const t of mapas.values())
+			if (t.anisotropy !== anisotropia()) {
+				t.anisotropy = anisotropia();
+				t.needsUpdate = true;
+			}
 		if (conSombra && sol.shadow.mapSize.x !== perfil.sombras) {
 			sol.shadow.mapSize.set(perfil.sombras, perfil.sombras);
 			sol.shadow.map?.dispose();

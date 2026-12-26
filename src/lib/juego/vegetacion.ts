@@ -140,7 +140,7 @@ export function crearMoldes(viento: Viento): Moldes {
 	};
 	// Tamaños a 32 píxeles por metro: el píxel de una planta mide lo mismo que el de un bloque.
 	return {
-		mata: geometriaCruz(16 / 32, 18 / 32),
+		mata: geometriaCruz(16 / 32, 12 / 32),
 		tallo: geometriaCruz(9 / 32, 9 / 32),
 		corola: geometriaCruz(5 / 32, 5 / 32, 7 / 32, [1, 1]),
 		materialPasto: material('mata', 0.16),
