@@ -1308,7 +1308,7 @@
 		right: max(14px, env(safe-area-inset-right));
 		bottom: calc(max(16px, env(safe-area-inset-bottom)) + 130px);
 		display: grid;
-		grid-template-columns: repeat(3, 64px);
+		grid-template-columns: repeat(3, 70px);
 		gap: 6px;
 		padding: 8px;
 		background: #0b1422ee;
@@ -1317,8 +1317,8 @@
 	}
 
 	.cuadricula .ranura {
-		width: 64px;
-		height: 64px;
+		width: 70px;
+		height: 72px;
 		display: grid;
 		gap: 2px;
 		place-items: center;
@@ -1327,6 +1327,7 @@
 
 	.cuadricula small {
 		font-size: 10px;
+		line-height: 1.15;
 	}
 
 	.botones {
