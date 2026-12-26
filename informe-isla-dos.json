@@ -1,13 +1,13 @@
 {
-	"fecha": "2026-12-26T06:05:32.647Z",
+	"fecha": "2026-12-26T06:14:48.273Z",
 	"gpu": false,
 	"isla": {
-		"msHastaJugar": 965,
+		"msHastaJugar": 738,
 		"kbHastaJugar": 271,
-		"fps": 3,
+		"fps": 5,
 		"porCuadro": {
-			"dibujos": 118,
-			"milesDeTriangulos": 40
+			"dibujos": 94,
+			"milesDeTriangulos": 39
 		},
 		"errores": []
 	},
