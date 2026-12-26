@@ -1,9 +1,13 @@
 <script lang="ts">
 	// La pantalla de juego de Myria tal cual, con un interruptor encima para comparar.
 	import Jugar from '../src/routes/jugar/+page.svelte';
+	import Aventura from '../src/lib/aventura/Aventura.svelte';
 	import { control, type Cual } from './doble';
+	import { pueblo } from './pueblo';
 
 	let cual = $state<Cual>('ahora');
+	let donde = $state<'isla' | 'pueblo'>('isla');
+	let mundo = $state.raw(pueblo());
 	let fps = $state(0);
 	control.alCambiar = (c) => (cual = c);
 	const ver = (c: Cual) => control.partida && control.ver(c);
@@ -26,10 +30,15 @@
 
 <svelte:window onkeydown={(e) => e.code === 'KeyT' && !e.repeat && ver(cual === 'antes' ? 'ahora' : 'antes')} />
 
-<Jugar />
-<div class="comparar" role="group" aria-label="Comparar las texturas">
+{#if donde === 'isla'}
+	<Jugar />
+{:else}
+	<Aventura {...mundo} />
+{/if}
+<div class="comparar" class:pueblo={donde === 'pueblo'} role="group" aria-label="Comparar las texturas">
 	<button type="button" aria-pressed={cual === 'antes'} onclick={(e) => (ver('antes'), e.currentTarget.blur())}>Antes</button>
 	<button type="button" aria-pressed={cual === 'ahora'} onclick={(e) => (ver('ahora'), e.currentTarget.blur())}>Pixel art</button>
+	<button type="button" onclick={(e) => (e.currentTarget.blur(), (mundo = pueblo()), (donde = donde === 'isla' ? 'pueblo' : 'isla'))}>{donde === 'isla' ? 'Ir al pueblo' : 'Ir a la isla'}</button>
 	<span>{fps} fps</span>
 </div>
 

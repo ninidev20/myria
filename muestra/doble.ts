@@ -4,6 +4,7 @@ import type { Partida } from '@myria/nucleo';
 import type { Calidad } from '../src/lib/juego/calidad';
 import { crearEscena as crearAhora, type Escena } from '../src/lib/juego/escena';
 import { crearEscena as crearAntes } from './antes/juego/escena';
+import { montando } from './montando';
 
 export type Cual = 'antes' | 'ahora';
 type Control = { cual: Cual; ver(c: Cual): void; alCambiar?: (c: Cual) => void; partida?: Partida; lista?: Partial<Record<Cual, boolean>> };
@@ -17,6 +18,10 @@ export function crearEscena(lienzo: HTMLCanvasElement, partida: Partida, calidad
 	let vista: Parameters<Escena['vista']>[0] = 'primera';
 	let medida: [number, number] | undefined;
 	let foco: Parameters<Escena['enfocar']> | undefined;
+	const montajes: Parameters<Escena['montar']>[0][] = [];
+	const montarEn = (c: Cual, crear: (typeof montajes)[number]) => ((montando.cual = c), escenas[c]!.montar(crear), (montando.cual = 'ahora'));
+	Object.assign(control, { cual: 'ahora', lista: {} });
+	control.alCambiar?.('ahora');
 	lienzo.style.background = 'transparent';
 	lienzo.style.position = 'relative';
 	const abrir = (c: Cual) => {
@@ -29,6 +34,7 @@ export function crearEscena(lienzo: HTMLCanvasElement, partida: Partida, calidad
 		e.vista(vista);
 		if (medida) e.tamano(...medida);
 		if (foco) e.enfocar(...foco);
+		for (const m of montajes) montarEn(c, m);
 		void e.completa.then(() => (control.lista = { ...control.lista, [c]: true }));
 	};
 	const mostrar = () => {
@@ -62,7 +68,10 @@ export function crearEscena(lienzo: HTMLCanvasElement, partida: Partida, calidad
 		marcas: (l) => una().marcas(l),
 		rotulos: (l) => una().rotulos(l),
 		piezas: (l) => una().piezas(l),
-		montar: (c) => una().montar(c),
+		montar(crear) {
+			montajes.push(crear);
+			for (const c of ['antes', 'ahora'] as const) if (escenas[c]) montarEn(c, crear);
+		},
 		saludar: () => una().saludar(),
 		dibujar: (dt) => una().dibujar(dt),
 		destruir: () => todas().forEach((e) => e.destruir())

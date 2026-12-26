@@ -10,7 +10,8 @@ const de = (p: string) => join(RAIZ, p);
 const CAMBIOS: Record<string, string> = {
 	[de('src/lib/rutas.ts')]: de('muestra/rutas.ts'),
 	[de('src/lib/mundos/almacen.ts')]: de('muestra/almacen.ts'),
-	[de('src/lib/juego/escena.ts')]: de('muestra/doble.ts')
+	[de('src/lib/juego/escena.ts')]: de('muestra/doble.ts'),
+	[de('src/lib/juego/escena-aventura.ts')]: de('muestra/doble-aventura.ts')
 };
 const r = (await build({
 	root: RAIZ,
@@ -24,7 +25,7 @@ const r = (await build({
 				if (id === '$app/navigation') return '\0nav';
 				if (!quien) return;
 				const ruta = id.startsWith('#lib/') ? de('src/lib/' + id.slice(5)) : id.startsWith('.') ? resolve(dirname(quien), id) : null;
-				if (!ruta || quien.endsWith('muestra/doble.ts')) return;
+				if (!ruta || /muestra\/(doble|doble-aventura)\.ts$/.test(quien)) return;
 				return CAMBIOS[ruta] ?? CAMBIOS[ruta + '.ts'];
 			},
 			load: (id) => (id === '\0nav' ? 'export const goto = () => {};' : undefined)
@@ -62,7 +63,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Myria en pixel art</title>
-<meta name="claude:search" content="Muestra jugable de Myria, un juego de mundos de bloques en el navegador. Se camina por Isla Umbral en primera persona y un interruptor cambia entre las texturas de antes y las nuevas de pixel art, en el mismo lugar. Hay una casita y una fila con los seis materiales.">
+<meta name="claude:search" content="Muestra jugable de Myria, un juego de mundos de bloques en el navegador. Se camina por Isla Umbral en primera persona y un interruptor cambia entre las texturas de antes y las nuevas de pixel art, en el mismo lugar. Hay una casita y una fila con los seis materiales, y se puede pasar al pueblo, con su puente y su río.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0b1422">
 <style>${css}

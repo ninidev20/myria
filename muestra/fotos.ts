@@ -20,6 +20,15 @@ const SITIOS: Sitio[] = [
 	['arbol-y-arco', -2.2, 1, -1.2, 0.35, 0.1],
 	['desde-arriba', -0.6, 2, -5.6, 3.5, -0.18]
 ];
+const PUEBLO: Sitio[] = [
+	['puesto', -11, 0, -2.6, 0, 0.02],
+	['puente', 5, 0, 0.6, -1.55, -0.12],
+	['rio', 9.4, 0, 1.2, -2.5, -0.45],
+	['cascada', 14.5, 0, -1.2, 0, -0.2],
+	['placa', 5.6, 0, 2.4, -1.6, 0.02],
+	['cartel', -12.6, 0, 8, 1.57, 0.02],
+	['solar', -16, 0, 4, 0.6, -0.05]
+];
 const PANTALLAS = [
 	{ nombre: 'pc', calidad: 'alto', sitios: SITIOS, o: { viewport: { width: 1280, height: 720 } } },
 	{ nombre: 'cel', calidad: 'medio', sitios: SITIOS.slice(0, 5), o: { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } },
@@ -102,6 +111,30 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 			await p.keyboard.up('KeyW');
 			const despues = await p.evaluate(() => ({ ...(window as any).muestra.partida.jugador.pos }));
 			datos.camino = Math.hypot(despues.x - antes.x, despues.z - antes.z).toFixed(1);
+		}
+		if (nombre !== 'cel-acostado') {
+			await p.getByRole('button', { name: 'Ir al pueblo' }).click();
+			await p.waitForFunction(() => (window as any).muestra.lista?.ahora, null, { timeout: 60_000 });
+			await p.waitForTimeout(1500);
+			await p.screenshot({ path: `${SALIDA}/${nombre}-pueblo-inicio-ahora.png` });
+			for (const cual of nombre === 'pc' ? (['ahora', 'antes'] as const) : (['ahora'] as const)) {
+				if (cual === 'antes') await p.getByRole('button', { name: 'Antes', exact: true }).click();
+				await p.waitForFunction((c) => (window as any).muestra.lista?.[c], cual, { timeout: 60_000 });
+				for (const [sitio, x, y, z, giro, incl] of nombre === 'pc' ? PUEBLO : PUEBLO.slice(0, 2)) {
+					await p.evaluate(
+						([x, y, z, giro, incl]) => {
+							const { partida } = (window as any).muestra;
+							Object.assign(partida.jugador.pos, { x, y, z });
+							Object.assign(partida.jugador.vel, { x: 0, y: 0, z: 0 });
+							partida.mirar(giro, incl);
+						},
+						[x, y, z, giro, incl]
+					);
+					await p.waitForTimeout(1500);
+					await p.screenshot({ path: `${SALIDA}/${nombre}-pueblo-${sitio}-${cual}.png` });
+					if (sitio === 'puente') datos[`${cual} pueblo ${sitio}`] = { msPorCuadro: await medirMs(p), ...(await pesoDelCuadro(p)) };
+				}
+			}
 		}
 	} catch (e) {
 		errores.push(String(e));
