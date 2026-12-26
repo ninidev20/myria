@@ -1,0 +1,24 @@
+{
+	"fecha": "2026-12-26T06:05:43.551Z",
+	"gpu": false,
+	"isla": {
+		"msHastaJugar": 784,
+		"kbHastaJugar": 268,
+		"fps": 3,
+		"porCuadro": {
+			"dibujos": 122,
+			"milesDeTriangulos": 68
+		},
+		"errores": []
+	},
+	"aventura": {
+		"msHastaJugar": 1323,
+		"kbHastaJugar": 276,
+		"fps": 2,
+		"porCuadro": {
+			"dibujos": 320,
+			"milesDeTriangulos": 211
+		},
+		"errores": []
+	}
+}
