@@ -62,7 +62,7 @@
 		top: calc(142px + env(safe-area-inset-top, 0px));
 	}
 	@media (max-width: 380px) {
-		.comparar button {
+		.comparar > button {
 			padding: 0 9px;
 			font-size: 13px;
 			white-space: nowrap;
