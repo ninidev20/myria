@@ -188,7 +188,7 @@ export function columnas(n: number, paso: number): Lienzo {
 	for (let y = 0; y < n; y++)
 		for (let x = 0; x < n; x++) {
 			const { id, junta, dx, dy } = c(x, y);
-			if (junta < Math.max(1.1 * escala, 0.95)) {
+			if (junta < Math.max(1.1 * escala, 0.85)) {
 				e.poner(x, y, 0);
 				continue;
 			}
