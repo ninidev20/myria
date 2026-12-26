@@ -1,23 +1,23 @@
 {
 	"pc": {
-		"msHastaJugar": 934,
+		"msHastaJugar": 856,
 		"antes inicio": {
-			"msPorCuadro": 1333,
+			"msPorCuadro": 1733,
 			"dibujos": 281,
 			"milesDeTriangulos": 466
 		},
 		"antes casita": {
-			"msPorCuadro": 900,
+			"msPorCuadro": 1167,
 			"dibujos": 224,
 			"milesDeTriangulos": 318
 		},
 		"ahora inicio": {
-			"msPorCuadro": 567,
+			"msPorCuadro": 733,
 			"dibujos": 281,
 			"milesDeTriangulos": 157
 		},
 		"ahora casita": {
-			"msPorCuadro": 400,
+			"msPorCuadro": 517,
 			"dibujos": 224,
 			"milesDeTriangulos": 126
 		},
@@ -25,62 +25,62 @@
 		"errores": []
 	},
 	"cel": {
-		"msHastaJugar": 404,
+		"msHastaJugar": 516,
 		"antes inicio": {
-			"msPorCuadro": 317,
+			"msPorCuadro": 400,
 			"dibujos": 235,
 			"milesDeTriangulos": 259
 		},
 		"antes casita": {
-			"msPorCuadro": 350,
+			"msPorCuadro": 450,
 			"dibujos": 185,
 			"milesDeTriangulos": 177
 		},
 		"ahora inicio": {
-			"msPorCuadro": 183,
+			"msPorCuadro": 250,
 			"dibujos": 233,
 			"milesDeTriangulos": 104
 		},
 		"ahora casita": {
-			"msPorCuadro": 200,
+			"msPorCuadro": 267,
 			"dibujos": 185,
 			"milesDeTriangulos": 81
 		},
 		"errores": []
 	},
 	"cel-acostado": {
-		"msHastaJugar": 435,
+		"msHastaJugar": 516,
 		"antes inicio": {
-			"msPorCuadro": 433,
+			"msPorCuadro": 567,
 			"dibujos": 283,
 			"milesDeTriangulos": 262
 		},
 		"antes casita": {
-			"msPorCuadro": 317,
+			"msPorCuadro": 417,
 			"dibujos": 235,
 			"milesDeTriangulos": 241
 		},
 		"ahora inicio": {
-			"msPorCuadro": 233,
+			"msPorCuadro": 300,
 			"dibujos": 283,
 			"milesDeTriangulos": 107
 		},
 		"ahora casita": {
-			"msPorCuadro": 183,
+			"msPorCuadro": 233,
 			"dibujos": 234,
 			"milesDeTriangulos": 102
 		},
 		"errores": []
 	},
 	"cel-320": {
-		"msHastaJugar": 361,
+		"msHastaJugar": 494,
 		"antes inicio": {
 			"msPorCuadro": 67,
 			"dibujos": 105,
 			"milesDeTriangulos": 65
 		},
 		"ahora inicio": {
-			"msPorCuadro": 33,
+			"msPorCuadro": 50,
 			"dibujos": 106,
 			"milesDeTriangulos": 39
 		},
