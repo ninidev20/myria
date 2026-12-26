@@ -1,89 +1,248 @@
 {
 	"pc": {
-		"msHastaJugar": 856,
-		"antes inicio": {
-			"msPorCuadro": 1733,
-			"dibujos": 281,
-			"milesDeTriangulos": 466
-		},
-		"antes casita": {
-			"msPorCuadro": 1167,
-			"dibujos": 224,
-			"milesDeTriangulos": 318
-		},
-		"ahora inicio": {
-			"msPorCuadro": 733,
-			"dibujos": 281,
-			"milesDeTriangulos": 157
-		},
-		"ahora casita": {
-			"msPorCuadro": 517,
-			"dibujos": 224,
-			"milesDeTriangulos": 126
-		},
-		"camino": "0.9",
+		"msHastaJugar": 1118,
+		"barra": [
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			}
+		],
 		"errores": []
 	},
 	"cel": {
-		"msHastaJugar": 516,
-		"antes inicio": {
-			"msPorCuadro": 400,
-			"dibujos": 235,
-			"milesDeTriangulos": 259
-		},
-		"antes casita": {
-			"msPorCuadro": 450,
-			"dibujos": 185,
-			"milesDeTriangulos": 177
-		},
-		"ahora inicio": {
-			"msPorCuadro": 250,
-			"dibujos": 233,
-			"milesDeTriangulos": 104
-		},
-		"ahora casita": {
-			"msPorCuadro": 267,
-			"dibujos": 185,
-			"milesDeTriangulos": 81
-		},
+		"msHastaJugar": 512,
+		"cuadricula": [
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			}
+		],
+		"boton": [
+			{
+				"ancho": 40,
+				"alto": 44.4,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			}
+		],
 		"errores": []
 	},
 	"cel-acostado": {
-		"msHastaJugar": 516,
-		"antes inicio": {
-			"msPorCuadro": 567,
-			"dibujos": 283,
-			"milesDeTriangulos": 262
-		},
-		"antes casita": {
-			"msPorCuadro": 417,
-			"dibujos": 235,
-			"milesDeTriangulos": 241
-		},
-		"ahora inicio": {
-			"msPorCuadro": 300,
-			"dibujos": 283,
-			"milesDeTriangulos": 107
-		},
-		"ahora casita": {
-			"msPorCuadro": 233,
-			"dibujos": 234,
-			"milesDeTriangulos": 102
-		},
+		"msHastaJugar": 410,
+		"cuadricula": [
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			}
+		],
+		"boton": [
+			{
+				"ancho": 40,
+				"alto": 44.4,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			}
+		],
 		"errores": []
 	},
 	"cel-320": {
-		"msHastaJugar": 494,
-		"antes inicio": {
-			"msPorCuadro": 67,
-			"dibujos": 105,
-			"milesDeTriangulos": 65
-		},
-		"ahora inicio": {
-			"msPorCuadro": 50,
-			"dibujos": 106,
-			"milesDeTriangulos": 39
-		},
+		"msHastaJugar": 389,
+		"cuadricula": [
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			},
+			{
+				"ancho": 38,
+				"alto": 42.2,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": 2,
+				"textoDentro": true
+			}
+		],
+		"boton": [
+			{
+				"ancho": 40,
+				"alto": 44.4,
+				"razon": 1.109,
+				"dentro": true,
+				"aire": null,
+				"textoDentro": null
+			}
+		],
 		"errores": []
 	}
 }
