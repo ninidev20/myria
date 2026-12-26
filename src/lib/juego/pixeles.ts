@@ -625,7 +625,7 @@ const PLANTAR = {
 	/** Corola en claro: el color lo pone cada flor. */
 	corola() {
 		const l = new Lienzo(5, 5, false);
-		l.sello(0, 0, [' a a ', 'aaaab', ' aca ', 'aaabb', ' b b '], { a: hex('#ffffff'), b: hex('#d9cfc8'), c: hex('#ffd98a') });
+		l.sello(0, 0, ['  a  ', ' aaa ', 'aacab', ' aab ', '  b  '], { a: hex('#ffffff'), b: hex('#d9cfc8'), c: hex('#ffd98a') });
 		return l;
 	}
 } satisfies Record<string, () => Lienzo>;
