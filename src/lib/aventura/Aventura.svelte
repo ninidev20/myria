@@ -26,6 +26,7 @@
 		type SucesoPelea
 	} from '@myria/nucleo';
 	import { pagina } from '#lib/rutas.ts';
+	import CuboBloque from '#lib/juego/CuboBloque.svelte';
 	import type { Escena } from '#lib/juego/escena.ts';
 	import type { EscenaAventura } from '#lib/juego/escena-aventura.ts';
 	import { crearSonido, type Sonido } from '#lib/juego/sonido-castillo.ts';
@@ -551,11 +552,10 @@
 				<button
 					type="button"
 					class="ancho material"
-					style="--color: {RANURAS[ranura].color}"
 					aria-label="Material: {RANURAS[ranura].nombre}. Tocar para cambiar"
 					onclick={() => (ranura = (ranura + 1) % RANURAS.length)}
 				>
-					<i></i>{RANURAS[ranura].nombre.split(' ')[1]}
+					<CuboBloque id={RANURAS[ranura].id} />{RANURAS[ranura].nombre.split(' ')[1]}
 				</button>
 			{/if}
 			{#if accion || !enSolar}
@@ -572,13 +572,12 @@
 						type="button"
 						class="ranura"
 						class:activa={i === ranura}
-						style="--color: {mat.color}"
 						title={mat.nombre}
 						aria-label={mat.nombre}
 						aria-pressed={i === ranura}
 						onclick={(ev) => ((ranura = i), ev.currentTarget.blur())}
 					>
-						<b>{i + 1}</b><i></i>
+						<b>{i + 1}</b><CuboBloque id={mat.id} />
 					</button>
 				{/each}
 			</div>
@@ -858,15 +857,6 @@
 		font-weight: 600;
 	}
 
-	.material i,
-	.ranura i {
-		width: 24px;
-		height: 24px;
-		border-radius: 6px;
-		border: 1px solid #ffffff80;
-		background: var(--color);
-	}
-
 	.bandeja {
 		position: absolute;
 		bottom: max(16px, env(safe-area-inset-bottom));
@@ -880,8 +870,8 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: 48px;
-		height: 48px;
+		width: 52px;
+		height: 52px;
 		padding: 0;
 	}
 
@@ -890,6 +880,7 @@
 		top: 2px;
 		left: 5px;
 		font-size: 10px;
+		text-shadow: 0 1px 2px #0b1422, 0 0 3px #0b1422;
 	}
 
 	.ranura.activa {
