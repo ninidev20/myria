@@ -233,7 +233,7 @@
 				aria-label="Material: {RANURAS[ranura].nombre}. Tocar para cambiar"
 				onclick={() => (ranura = (ranura + 1) % RANURAS.length)}
 			>
-				<CuboBloque id={RANURAS[ranura].id} ancho={36} />
+				<CuboBloque id={RANURAS[ranura].id} />
 			</button>
 			<button type="button" class="grande listo" class:marcado={estoyListo} aria-pressed={estoyListo} onclick={cambiarListo}>
 				{estoyListo ? 'Listo ✓' : 'Listo'}
@@ -594,8 +594,8 @@
 	}
 
 	.ranura {
-		width: 49px;
-		height: 49px;
+		width: 52px;
+		height: 52px;
 		position: relative;
 		display: grid;
 		place-items: center;

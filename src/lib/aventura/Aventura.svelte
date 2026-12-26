@@ -555,7 +555,7 @@
 					aria-label="Material: {RANURAS[ranura].nombre}. Tocar para cambiar"
 					onclick={() => (ranura = (ranura + 1) % RANURAS.length)}
 				>
-					<CuboBloque id={RANURAS[ranura].id} ancho={34} />{RANURAS[ranura].nombre.split(' ')[1]}
+					<CuboBloque id={RANURAS[ranura].id} />{RANURAS[ranura].nombre.split(' ')[1]}
 				</button>
 			{/if}
 			{#if accion || !enSolar}
@@ -870,8 +870,8 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: 48px;
-		height: 48px;
+		width: 52px;
+		height: 52px;
 		padding: 0;
 	}
 

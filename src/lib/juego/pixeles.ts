@@ -177,6 +177,31 @@ function grieta(e: Escalones, z: Azar, x: number, y: number, largo: number, somb
 	}
 }
 
+/** Las columnas del basalto en un lienzo de `n` píxeles, con piedras de unos `paso` píxeles. */
+export function columnas(n: number, paso: number): Lienzo {
+	const z = new Azar(130);
+	const e = new Escalones(n, 2);
+	const c = celdas(n, paso, 0.55, z);
+	const g = manchas(n, paso / 2, paso / 2, z);
+	const tonos = Array.from({ length: (n / paso) ** 2 }, () => [1, 2, 2, 3, 3, 2][z.e(6)]);
+	const escala = paso / 8;
+	for (let y = 0; y < n; y++)
+		for (let x = 0; x < n; x++) {
+			const { id, junta, dx, dy } = c(x, y);
+			if (junta < Math.max(1.1 * escala, 0.95)) {
+				e.poner(x, y, 0);
+				continue;
+			}
+			let t = tonos[id];
+			const borde = junta < Math.max(2.7 * escala, 2.1);
+			if (borde && dy - dx > 1.4 * escala) t += 2;
+			else if (borde && dy - dx < -1.4 * escala) t -= 1;
+			else if (g(x, y) > 0.78) t += 1;
+			e.poner(x, y, Math.max(1, t));
+		}
+	return e.pintar(rampa('#33284d', '#4c3f6e', '#66568d', '#8371aa', '#a493c8', '#cfc1ea'));
+}
+
 const PINTAR = {
 	/** Cerámica marfil: placa clara y lisa, con vetas, picaduras y algún rombo tallado. */
 	marfil() {
@@ -343,24 +368,7 @@ const PINTAR = {
 	},
 
 	/** Basalto lila: columnas vistas de frente, juntas hondas y filo arriba a la izquierda. */
-	basalto() {
-		const z = new Azar(130);
-		const e = new Escalones(N, 2);
-		const c = celdas(N, 8, 0.55, z);
-		const g = manchas(N, 4, 4, z);
-		const tonos = Array.from({ length: 256 }, () => [1, 2, 2, 3, 3, 2][z.e(6)]);
-		cada((x, y) => {
-			const { id, junta, dx, dy } = c(x, y);
-			if (junta < 1.1) return e.poner(x, y, 0);
-			let t = tonos[id];
-			const borde = junta < 2.7;
-			if (borde && dy - dx > 1.4) t += 2;
-			else if (borde && dy - dx < -1.4) t -= 1;
-			else if (g(x, y) > 0.78) t += 1;
-			e.poner(x, y, Math.max(1, t));
-		});
-		return e.pintar(rampa('#33284d', '#4c3f6e', '#66568d', '#8371aa', '#a493c8', '#cfc1ea'));
-	},
+	basalto: () => columnas(N, 8),
 
 	/** Vidrio turquesa: marco firme por bloque, casi nada en el centro y dos reflejos. */
 	vidrio() {

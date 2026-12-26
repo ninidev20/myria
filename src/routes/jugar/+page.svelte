@@ -844,7 +844,7 @@
 						aria-expanded={materiales}
 						onclick={() => (materiales = !materiales)}
 					>
-						<CuboBloque id={RANURAS[ranura].id} ancho={40} />
+						<CuboBloque id={RANURAS[ranura].id} />
 					</button>
 				{/if}
 			</div>
@@ -1218,8 +1218,8 @@
 	}
 
 	.ranura {
-		width: 49px;
-		height: 49px;
+		width: 52px;
+		height: 52px;
 		position: relative;
 		display: grid;
 		place-items: center;
@@ -1322,7 +1322,8 @@
 		display: grid;
 		gap: 2px;
 		place-items: center;
-		align-content: center;
+		align-content: start;
+		padding-top: 5px;
 	}
 
 	.cuadricula small {

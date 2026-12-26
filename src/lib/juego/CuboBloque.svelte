@@ -1,8 +1,9 @@
 <script lang="ts">
-	// Un bloque dibujado como se ve puesto (cubo.ts), para la barra y los botones de material.
+	// Un bloque dibujado como se ve puesto (cubo.ts), para la barra y los botones de material. Siempre a
+	// su tamaño: encogerlo borraría las juntas.
 	import { ALTO_CUBO, ANCHO_CUBO, cubo } from './cubo';
 
-	let { id, ancho = 38 }: { id: number; ancho?: number } = $props();
+	let { id }: { id: number } = $props();
 	let lienzo: HTMLCanvasElement;
 
 	$effect(() => {
@@ -15,12 +16,20 @@
 	});
 </script>
 
-<canvas bind:this={lienzo} width={ANCHO_CUBO} height={ALTO_CUBO} style:width="{ancho}px" style:height="{(ancho * ALTO_CUBO) / ANCHO_CUBO}px" aria-hidden="true"></canvas>
+<canvas bind:this={lienzo} width={ANCHO_CUBO} height={ALTO_CUBO} style:width="{ANCHO_CUBO}px" style:height="{ALTO_CUBO}px" aria-hidden="true"></canvas>
 
 <style>
 	canvas {
 		display: block;
 		flex: none;
 		pointer-events: none;
+	}
+
+	/* Un píxel del dibujo son uno, dos, tres o cuatro de pantalla: nítido. Con escalas a medias, que
+	   el navegador suavice; si no, unos píxeles saldrían más gordos que otros. */
+	@media (resolution: 1x), (resolution: 2x), (resolution: 3x), (resolution: 4x) {
+		canvas {
+			image-rendering: pixelated;
+		}
 	}
 </style>
