@@ -17,6 +17,7 @@ jobs:
       - run: bunx svelte-kit sync
       - run: bun muestra/construir.ts
       - run: bun muestra/fotos.ts
+        env: { SOLO_BARRA: "${{ contains(github.event.head_commit.message, '[barra]') && '1' || '' }}" }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fotos, path: capturas/muestra/ }

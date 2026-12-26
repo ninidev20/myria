@@ -50,6 +50,20 @@ const medirMs = (p: import('playwright-core').Page) =>
 				requestAnimationFrame(paso);
 			})
 	);
+/** Ancho y alto de lo pintado en cada cubo, en píxeles de pantalla, y si algo lo corta o lo pisa. */
+const medirCubos = (p: import('playwright-core').Page, donde: string) =>
+	p.locator(`${donde} canvas`).evaluateAll((lista) =>
+		(lista as HTMLCanvasElement[]).map((c) => {
+			const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+			let [x0, x1, y0, y1] = [1e9, -1, 1e9, -1];
+			for (let i = 0; i < c.width * c.height; i++) if (data[i * 4 + 3]) [x0, x1, y0, y1] = [Math.min(x0, i % c.width), Math.max(x1, i % c.width), Math.min(y0, Math.floor(i / c.width)), Math.max(y1, Math.floor(i / c.width))];
+			const r = c.getBoundingClientRect();
+			const b = c.parentElement!.getBoundingClientRect();
+			const texto = c.parentElement!.querySelector('small')?.getBoundingClientRect();
+			const [w, h] = [((x1 - x0 + 1) * r.width) / c.width, ((y1 - y0 + 1) * r.height) / c.height];
+			return { ancho: +w.toFixed(1), alto: +h.toFixed(1), razon: +(h / w).toFixed(3), dentro: r.top >= b.top + 1 && r.bottom <= b.bottom - 1, aire: texto ? +(texto.top - r.bottom).toFixed(1) : null, textoDentro: texto ? texto.bottom <= b.bottom - 1 : null };
+		})
+	);
 const informe: Record<string, unknown> = {};
 let mal = 0;
 for (const { nombre, calidad, sitios, o } of PANTALLAS) {
@@ -71,6 +85,7 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 		datos.msHastaJugar = await p.evaluate(() => Math.round(performance.getEntriesByName('myria:jugable')[0].startTime));
 		await p.screenshot({ path: `${SALIDA}/${nombre}-0-primer-cuadro.png` });
 		for (const cual of ['Antes', 'Pixel art'] as const) {
+			if (process.env.SOLO_BARRA) break;
 			await p.getByRole('button', { name: cual, exact: true }).click();
 			const clave = cual === 'Antes' ? 'antes' : 'ahora';
 			await p.waitForFunction((c) => (window as any).muestra.lista?.[c], clave, { timeout: 90_000 });
@@ -95,12 +110,17 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 			await p.getByRole('button', { name: /^Material:/ }).click();
 			await p.waitForTimeout(600);
 			await p.screenshot({ path: `${SALIDA}/${nombre}-materiales-ahora.png` });
+			datos.cuadricula = await medirCubos(p, '.cuadricula');
+			datos.boton = await medirCubos(p, 'button.material');
 			await p.locator('.cuadricula').getByRole('button', { name: 'Cerámica ámbar' }).click();
 			await p.waitForTimeout(600);
 			await p.screenshot({ path: `${SALIDA}/${nombre}-material-en-mano-ahora.png` });
 		}
+		if (process.env.SOLO_BARRA) await p.waitForTimeout(2500), await p.screenshot({ path: `${SALIDA}/${nombre}-inicio-ahora.png` });
 		if (nombre === 'pc') {
+			datos.barra = await medirCubos(p, '.bandeja');
 			await p.locator('.bandeja').screenshot({ path: `${SALIDA}/pc-barra-ahora.png` });
+			if (process.env.SOLO_BARRA) throw 'fin';
 			// Poner un bloque de cada material frente a la casita y tercera persona.
 			await p.keyboard.press('KeyV');
 			await p.waitForTimeout(6000);
@@ -112,7 +132,7 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 			const despues = await p.evaluate(() => ({ ...(window as any).muestra.partida.jugador.pos }));
 			datos.camino = Math.hypot(despues.x - antes.x, despues.z - antes.z).toFixed(1);
 		}
-		if (nombre !== 'cel-acostado') {
+		if (nombre !== 'cel-acostado' && !process.env.SOLO_BARRA) {
 			await p.getByRole('button', { name: 'Ir al pueblo' }).click();
 			await p.waitForFunction(() => (window as any).muestra.lista?.ahora, null, { timeout: 60_000 });
 			await p.waitForTimeout(1500);
@@ -137,8 +157,10 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 			}
 		}
 	} catch (e) {
-		errores.push(String(e));
-		await p.screenshot({ path: `${SALIDA}/${nombre}-falla.png` }).catch(() => {});
+		if (e !== 'fin') {
+			errores.push(String(e));
+			await p.screenshot({ path: `${SALIDA}/${nombre}-falla.png` }).catch(() => {});
+		}
 	}
 	await ctx.close();
 	informe[nombre] = { ...datos, errores };
