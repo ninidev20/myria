@@ -148,11 +148,12 @@ for (const { nombre, calidad, sitios, o } of PANTALLAS) {
 			const despues = await p.evaluate(() => ({ ...(window as any).muestra.partida.jugador.pos }));
 			datos.camino = Math.hypot(despues.x - antes.x, despues.z - antes.z).toFixed(1);
 		}
-		if (nombre !== 'cel-acostado' && !process.env.SOLO_BARRA) {
+		if (nombre !== 'cel-acostado') {
 			await p.getByRole('button', { name: 'Ir al pueblo' }).click();
 			await p.waitForFunction(() => (window as any).muestra.lista?.ahora, null, { timeout: 60_000 });
 			await p.waitForTimeout(1500);
 			await p.screenshot({ path: `${SALIDA}/${nombre}-pueblo-inicio-ahora.png` });
+			if (process.env.SOLO_BARRA) throw 'fin';
 			for (const cual of nombre === 'pc' ? (['ahora', 'antes'] as const) : (['ahora'] as const)) {
 				if (cual === 'antes') await p.getByRole('button', { name: 'Antes', exact: true }).click();
 				await p.waitForFunction((c) => (window as any).muestra.lista?.[c], cual, { timeout: 60_000 });
