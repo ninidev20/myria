@@ -21,6 +21,9 @@ function subir(l: Lienzo, repetir: boolean, anisotropia: number): THREE.DataText
 export const texturaPixel = (nombre: NombreTextura, anisotropia = 1) => subir(pintar(nombre), true, anisotropia);
 export const texturaPlanta = (nombre: NombrePlanta) => subir(plantar(nombre), false, 1);
 
+/** Cuánto correr una textura para avanzar `metros` de píxel en píxel, como el resto del dibujo. */
+export const pasoDePixel = (metros: number) => (Math.floor(metros * POR_METRO) / LADO_TEXTURA) % 1;
+
 /**
  * Color para una textura que tiñe (corteza, hojas, talla, tablas): se aclara lo que la textura
  * oscurece, y así la pieza conserva de lejos el color que tenía.

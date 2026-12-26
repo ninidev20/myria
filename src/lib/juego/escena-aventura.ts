@@ -29,6 +29,9 @@ import { crearAvatar } from './avatar';
 import { ARTE_CASTILLO, poseGuardian } from './castillo-arte';
 import { crearEfectos, TONOS } from './efectos-castillo';
 import type { Montaje } from './escena';
+import { pintar, POR_METRO, type NombreTextura } from './pixeles';
+import { METROS, pasoDePixel, tenir, texturaPixel } from './texturas';
+import { materialTriplanar } from './triplanar';
 import { anillo, animado, animarEn, bajarGlb, bloqueGuardian, franja, liberar, texturaMancha, type Animado } from './figuras-castillo';
 import { huesosGuardian, poseBarrido, reposar, type HuesosGuardian } from './guardian-barrido';
 
@@ -97,17 +100,24 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	padre.add(todo);
 
 	const mate = (color: string, mas: THREE.MeshStandardMaterialParameters = {}) => g(new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...mas }));
-	const madera = mate('#8a5a36');
-	const tabla = mate('#b98350');
-	const tablaClara = mate('#c9955f');
-	const hierro = mate('#4c4b58', { roughness: 0.6, metalness: 0.3 });
-	const piedra = mate('#dccba9');
+	// Las cajas llevan el mismo pixel art que los bloques, pegado a la pieza y teñido con su color.
+	const texturas = new Map<NombreTextura, THREE.Texture>();
+	const textura = (n: NombreTextura) => texturas.get(n) ?? (texturas.set(n, g(texturaPixel(n, 2))), texturas.get(n)!);
+	const deCaja = (n: NombreTextura, color: string, canto = 1) =>
+		g(materialTriplanar({ mapa: textura(n), color: tenir(new THREE.Color(color), n), pieza: true, canto }).material);
+	const madera = deCaja('madera', '#8a5a36');
+	const tabla = deCaja('madera', '#b98350');
+	const tablaClara = deCaja('madera', '#c9955f');
+	const cajon = deCaja('tablas', '#8a5a36');
+	const cajonClaro = deCaja('tablas', '#b98350');
+	const hierro = deCaja('talla', '#4c4b58');
+	const piedra = deCaja('talla', '#dccba9', 0.8);
 	const dorado = mate('#f0b03f', { roughness: 0.35, metalness: 0.25, emissive: '#8a5208', emissiveIntensity: 0.5 });
 	const luz = mate('#ffd98a', { emissive: '#ffb84d', emissiveIntensity: 1.6 });
-	const lona = mate('#efb637', { side: THREE.DoubleSide });
-	const lonaClara = mate('#f8e8bf', { side: THREE.DoubleSide });
+	const lona = deCaja('tela', '#efb637', 0);
+	const lonaClara = deCaja('tela', '#f8e8bf', 0);
 	const papel = mate('#fbf3dd');
-	const cuero = mate('#7a3f3a');
+	const cuero = deCaja('tela', '#7a3f3a', 0.5);
 
 	const cubo = g(new THREE.BoxGeometry(1, 1, 1));
 	const fijo = crearCajas(cubo);
@@ -207,28 +217,31 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	let reparando = -1;
 
 	// --- El río: sale de una cascada al norte y se va al vacío por el sur. ------------------------
-	const espuma = g(texturaDeAgua());
 	const largoRio = BARRANCO.z1 - BARRANCO.z0 - 2;
-	espuma.repeat.set(3, largoRio / 5);
-	const agua = g(
-		new THREE.MeshStandardMaterial({ color: '#59b8b4', map: espuma, roughness: 0.25, emissive: '#1b6e72', emissiveIntensity: 0.45 })
-	);
-	const rio = new THREE.Mesh(g(new THREE.PlaneGeometry(18, largoRio)), agua);
+	/** Lámina de agua con el dibujo a 32 píxeles por metro. */
+	const lamina = (ancho: number, alto: number) => {
+		const p = g(new THREE.PlaneGeometry(ancho, alto));
+		const uv = p.getAttribute('uv');
+		for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * ancho) / METROS, (uv.getY(i) * alto) / METROS);
+		return p;
+	};
+	const corriente = g(texturaPixel('agua', 2));
+	const agua = g(new THREE.MeshLambertMaterial({ map: corriente, emissive: '#1b6e72', emissiveIntensity: 0.3 }));
+	const rio = new THREE.Mesh(lamina(18, largoRio), agua);
 	rio.rotation.x = -Math.PI / 2;
 	rio.position.set(14.5, BARRANCO.agua, (BARRANCO.z0 + 2 + BARRANCO.z1) / 2);
 	todo.add(rio);
-	const espumaCae = g(espuma.clone());
-	espumaCae.repeat.set(2.5, 2);
-	const caida = g(new THREE.MeshStandardMaterial({ color: '#8fdcd6', map: espumaCae, roughness: 0.3, emissive: '#2c8488', emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+	const chorro = g(texturaPixel('caida', 2));
+	const caida = g(new THREE.MeshLambertMaterial({ map: chorro, emissive: '#1b6e72', emissiveIntensity: 0.35, side: THREE.DoubleSide }));
 	const cascada = (alto: number, z: number, arriba: number) => {
-		const c = new THREE.Mesh(g(new THREE.PlaneGeometry(14, alto)), caida);
+		const c = new THREE.Mesh(lamina(14, alto), caida);
 		c.position.set(14.5, arriba - alto / 2, z);
 		todo.add(c);
 	};
 	cascada(BARRANCO.muro - BARRANCO.agua, BARRANCO.z0 + 2.05, BARRANCO.muro);
 	cascada(14, BARRANCO.z1 + 0.05, BARRANCO.agua);
 	const pena = g(new THREE.IcosahedronGeometry(1, 1));
-	const gris = mate('#7d7894', { flatShading: true });
+	const gris = g(materialTriplanar({ mapa: textura('talla'), color: tenir(new THREE.Color('#7d7894'), 'talla'), plano: true }).material);
 	for (const [x, z, r] of [
 		[12.4, -9, 1.3],
 		[16.8, -3.5, 0.9],
@@ -248,7 +261,7 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	{
 		const cx = -11;
 		const cz = -5.8;
-		fijo.poner(madera, [3.2, 0.9, 0.9], [cx, 0.45, cz]);
+		fijo.poner(cajon, [3.2, 0.9, 0.9], [cx, 0.45, cz]);
 		fijo.poner(tablaClara, [3.5, 0.1, 1.1], [cx, 0.95, cz]);
 		for (const sx of [-1.6, 1.6]) for (const sz of [0.45, -1.9]) fijo.poner(madera, [0.14, sz > 0 ? 2.5 : 2.9, 0.14], [cx + sx, sz > 0 ? 1.25 : 1.45, cz + sz]);
 		// Toldo a franjas, inclinado hacia la plaza, con su caída al frente.
@@ -259,16 +272,16 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 			fijo.poner(m, [0.5, 0.32, 0.05], [x, 2.36, cz + 0.77]);
 		}
 		// Mercancía: cajas con frutas, cristales y un jarro.
-		fijo.poner(madera, [0.7, 0.28, 0.5], [cx - 1.1, 1.14, cz]);
-		fijo.poner(madera, [0.7, 0.28, 0.5], [cx + 1.1, 1.14, cz]);
+		fijo.poner(cajon, [0.7, 0.28, 0.5], [cx - 1.1, 1.14, cz]);
+		fijo.poner(cajon, [0.7, 0.28, 0.5], [cx + 1.1, 1.14, cz]);
 		for (let i = 0; i < 5; i++) {
 			fijo.poner(dorado, [0.16, 0.16, 0.16], [cx - 1.35 + i * 0.13, 1.32, cz + ((i % 2) - 0.5) * 0.2], [0.4, i, 0.3]);
 			fijo.poner(cuero, [0.15, 0.15, 0.15], [cx + 0.85 + i * 0.13, 1.32, cz + ((i % 2) - 0.5) * 0.2], [0.2, i, 0.5]);
 		}
 		fijo.poner(piedra, [0.26, 0.4, 0.26], [cx + 0.1, 1.2, cz - 0.1], [0, 0.5, 0]);
 		// Barriles y una caja a los lados.
-		fijo.poner(madera, [0.7, 0.8, 0.7], [cx + 2.4, 0.4, cz + 0.1], [0, 0.3, 0]);
-		fijo.poner(tabla, [0.6, 0.6, 0.6], [cx - 2.4, 0.3, cz + 0.2], [0, -0.25, 0]);
+		fijo.poner(cajon, [0.7, 0.8, 0.7], [cx + 2.4, 0.4, cz + 0.1], [0, 0.3, 0]);
+		fijo.poner(cajonClaro, [0.6, 0.6, 0.6], [cx - 2.4, 0.3, cz + 0.2], [0, -0.25, 0]);
 	}
 	const comerciante = crearAvatar({ color: '#c8772e', url: archivo });
 	comerciante.colocar({ x: -11, y: 0, z: -6.95 }, Math.PI, false);
@@ -276,7 +289,7 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	let saludo = 0;
 
 	// --- Carteles con texto ----------------------------------------------------------------------
-	const cartel = letrero(1.9, 1.15, '#f3e3bd', '#3a2a1c');
+	const cartel = letrero(1.9, 1.15, '#f3e3bd', '#3a2a1c', 'madera');
 	{
 		const { x, z } = LUGARES.cartel;
 		for (const s of [-0.75, 0.75]) fijo.poner(madera, [0.12, 1.75, 0.12], [x, 0.87, z + s]);
@@ -285,7 +298,7 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 		cartel.malla.position.set(x + 0.06, 1.25, z);
 		cartel.malla.rotation.y = Math.PI / 2;
 	}
-	const placa = letrero(1.5, 0.95, '#cdbb97', '#3b2d22');
+	const placa = letrero(1.5, 0.95, '#cdbb97', '#3b2d22', 'talla');
 	const historia = new THREE.Group();
 	{
 		const c = crearCajas(cubo);
@@ -308,9 +321,10 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 
 	// --- Cristales -------------------------------------------------------------------------------
 	const cristalGeo = g(geometriaCristal());
-	const cristalMat = g(new THREE.MeshStandardMaterial({ color: '#c3a0ff', emissive: '#7d4df0', emissiveIntensity: 0.75, roughness: 0.25, flatShading: true }));
-	const cristalVivo = g(cristalMat.clone());
-	cristalVivo.emissiveIntensity = 1.5;
+	const cristal = (fuerza: number) =>
+		g(materialTriplanar({ mapa: textura('cristal'), color: tenir(new THREE.Color('#c3a0ff'), 'cristal'), brillo: { color: '#7d4df0', fuerza }, plano: true }).material);
+	const cristalMat = cristal(0.95);
+	const cristalVivo = cristal(1.9);
 	const haloMat = g(new THREE.MeshBasicMaterial({ color: '#c9a8ff', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
 	const haloGeo = g(new THREE.RingGeometry(0.55, 0.72, 28));
 	type Cristal = { grupo: THREE.Group; malla: THREE.Mesh; halo: THREE.Mesh; listo: boolean; k: number };
@@ -442,7 +456,9 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 	let inclinado = 1;
 
 	/** Un cartel plano con texto que se puede reescribir. */
-	function letrero(ancho: number, alto: number, fondo: string, tinta: string) {
+	/** Cartel de 32 píxeles por metro, como los bloques; la letra va fina encima, para leerse. */
+	function letrero(ancho: number, alto: number, fondo: string, tinta: string, dibujo: NombreTextura) {
+		const veta = pintar(dibujo);
 		const lienzo = document.createElement('canvas');
 		lienzo.width = 512;
 		lienzo.height = Math.round((512 * alto) / ancho);
@@ -454,11 +470,19 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 			malla,
 			escribir(lineas: string[]) {
 				const c = lienzo.getContext('2d')!;
-				c.fillStyle = fondo;
-				c.fillRect(0, 0, lienzo.width, lienzo.height);
-				c.strokeStyle = tinta;
-				c.lineWidth = 6;
-				c.strokeRect(14, 14, lienzo.width - 28, lienzo.height - 28);
+				const [w, h] = [Math.round(ancho * POR_METRO), Math.round(alto * POR_METRO)];
+				const [px, py] = [lienzo.width / w, lienzo.height / h];
+				const base = new THREE.Color(fondo).getHex();
+				for (let y = 0; y < h; y++)
+					for (let x = 0; x < w; x++) {
+						const i = (y * veta.w + x) * 4;
+						const orilla = Math.min(x, y, w - 1 - x, h - 1 - y);
+						// Marco de dos píxeles con esquinas mordidas, y dentro el dibujo muy suave.
+						const marco = orilla === 2 || (orilla === 3 && (x < 5 || x > w - 6) && (y < 5 || y > h - 6));
+						const luz = marco ? 0.45 : orilla === 0 ? 0.72 : 1 - (1 - veta.d[i] / 255) * 0.45;
+						c.fillStyle = `rgb(${[16, 8, 0].map((q) => Math.round(((base >> q) & 255) * luz)).join()})`;
+						c.fillRect(Math.floor(x * px), Math.floor(y * py), Math.ceil(px), Math.ceil(py));
+					}
 				c.fillStyle = tinta;
 				c.textAlign = 'center';
 				c.textBaseline = 'middle';
@@ -545,8 +569,8 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 		animar(t, dt, vista) {
 			tiempo = t;
 			const { pos, giro } = d.jugador();
-			espuma.offset.y = (t * 0.16) % 1;
-			espumaCae.offset.y = (t * 0.7) % 1;
+			corriente.offset.y = pasoDePixel(t * 0.8);
+			chorro.offset.y = pasoDePixel(t * 3);
 
 			// Cristales: laten, y se encogen o vuelven a crecer.
 			for (const [id, c] of cristales) {
@@ -729,27 +753,6 @@ export function crearEscenaAventura(padre: THREE.Scene, camara: THREE.Perspectiv
 
 
 const DESTELLO = new THREE.Color('#fff1d6');
-
-/** Vetas de espuma sobre turquesa, que se repiten sin costura. */
-function texturaDeAgua() {
-	const lienzo = document.createElement('canvas');
-	lienzo.width = lienzo.height = 128;
-	const c = lienzo.getContext('2d')!;
-	c.fillStyle = '#c4ece8';
-	c.fillRect(0, 0, 128, 128);
-	for (let i = 0; i < 34; i++) {
-		c.fillStyle = i % 3 ? 'rgba(255,255,255,0.5)' : 'rgba(120,205,205,0.6)';
-		const x = (i * 37) % 128;
-		const y = (i * 53) % 128;
-		const h = 14 + (i % 5) * 7;
-		c.fillRect(x, y, 3 + (i % 3) * 2, h);
-		c.fillRect(x, y - 128, 3 + (i % 3) * 2, h);
-	}
-	const t = new THREE.CanvasTexture(lienzo);
-	t.colorSpace = THREE.SRGBColorSpace;
-	t.wrapS = t.wrapT = THREE.RepeatWrapping;
-	return t;
-}
 
 /** Tres puntas de cristal que salen del suelo, en una sola geometría. */
 function geometriaCristal() {

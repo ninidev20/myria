@@ -483,6 +483,61 @@ const PINTAR = {
 		return e.pintar(rampa('#a0938e', '#bcafa7', '#dbd0c6', '#e6dcd1', '#f0e7dc', '#ffffff'));
 	},
 
+	/** Madera de una pieza (tablas, vigas, postes): veta larga, nudos y alguna raja. */
+	madera() {
+		const z = new Azar(63);
+		const e = new Escalones(N, 2);
+		const g = manchas(N, 32, 2, z);
+		const f = manchas(N, 64, 4, z);
+		cada((x, y) => {
+			const v = g(x, y) * 0.6 + f(x, y) * 0.4;
+			e.poner(x, y, v > 0.6 ? 3 : v < 0.38 ? 1 : 2);
+		});
+		for (let i = 0; i < 22; i++) {
+			// Raja fina con su filo de luz debajo.
+			const x = z.e(N);
+			const y = z.e(N);
+			const w = 6 + z.e(16);
+			for (let k = 0; k < w; k++) {
+				e.poner(x + k, y, 0);
+				if (k > 1) e.poner(x + k, y - 1, 3);
+			}
+		}
+		for (let i = 0; i < 9; i++) {
+			const x = z.e(N);
+			const y = z.e(N);
+			['  aaa  ', ' a...a ', 'a.aaa.a', ' a...a ', '  aaa  '].forEach((fila, r) => [...fila].forEach((l, k) => l !== ' ' && e.poner(x + k, y - r, l === 'a' ? 0 : 2)));
+		}
+		return e.pintar(rampa('#9a8a80', '#c4b5a8', '#dfd3c6', '#f1e8dc', '#ffffff'));
+	},
+
+	/** Tela: trama en diagonal y pliegues suaves. */
+	tela() {
+		const z = new Azar(29);
+		const e = new Escalones(N, 2);
+		const g = manchas(N, 8, 32, z);
+		cada((x, y) => {
+			const v = g(x, y);
+			e.poner(x, y, (v > 0.66 ? 3 : v < 0.34 ? 1 : 2) + ((x + y) % 4 === 0 && (x - y + N) % 8 === 0 ? -1 : 0));
+		});
+		return e.pintar(rampa('#c9bdb6', '#dcd2c8', '#eee6dc', '#ffffff'));
+	},
+
+	/** Cristal: facetas en diagonal con destellos. */
+	cristal() {
+		const z = new Azar(97);
+		const e = new Escalones(N, 2);
+		const c = celdas(N, 16, 0.9, z);
+		cada((x, y) => {
+			const { id, junta, dx, dy } = c(x, (y + x) % N);
+			let t = 1 + ((id * 7) % 3);
+			if (dx + dy > 0) t += 1;
+			if (junta < 1.2) t = 5;
+			e.poner(x, y, t);
+		});
+		return e.pintar(rampa('#8f86a0', '#aaa0bb', '#c6bdd6', '#ded6ea', '#f0eaf8', '#ffffff'));
+	},
+
 	/** Tablas de madera acostadas, de un cuarto de metro. */
 	tablas() {
 		const z = new Azar(14);

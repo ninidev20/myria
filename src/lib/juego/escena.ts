@@ -39,8 +39,8 @@ import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Vi
 import { DETALLES } from './cesped';
 import { crearUmbralEscena, type EscenaUmbral } from './umbral-escena';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
-import { CANTO, LADO_TEXTURA, POR_METRO, type NombreTextura } from './pixeles';
-import { METROS, tenir, texturaPixel, texturaPlanta } from './texturas';
+import { CANTO, type NombreTextura } from './pixeles';
+import { METROS, pasoDePixel, tenir, texturaPixel, texturaPlanta } from './texturas';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
 export type { Calidad };
@@ -257,6 +257,10 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		guardar(t.material);
 	}
 
+	/** Un color liso con el pixel art de `nombre` encima (troncos, copas y rocas hechos en código). */
+	const pintado: Pintado = (nombre, color, plano) =>
+		guardar(materialTriplanar({ mapa: mapa(nombre), color: tenir(new THREE.Color(color), nombre), plano }).material);
+
 	// --- Bloques ---
 	const arteFaro = partida.plantilla.clave === CLAVE_ARENA_FARO ? abrirArteFaro() : undefined;
 	let ocultaFaro: ((x: number, y: number, z: number) => boolean) | undefined;
@@ -341,16 +345,16 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	let agua: ReturnType<typeof agregarAgua> | undefined;
 
 	if (kit) {
-		sustitutos = agregarSustitutos(decorado, kit, piedras, guardar);
+		sustitutos = agregarSustitutos(decorado, kit, piedras, pintado, guardar);
 		agua = kit.agua && agregarAgua(decorado, kit.agua, mapa('agua'), guardar);
 		if (agua) animar.push(agua.animar);
 	} else if (partida.plantilla.decorado.estilo === 'clasico') {
 		const clasico: DecoradoClasico = partida.plantilla.decorado;
-		agregarArbol(decorado, clasico, guardar);
+		agregarArbol(decorado, clasico, pintado);
 		const cascada = agregarCascada(decorado, clasico, guardar);
-		animar.push((t) => (cascada.offset.y = (Math.floor(t * 70) / LADO_TEXTURA) % 1));
+		animar.push((t) => (cascada.offset.y = pasoDePixel(t * 2.2)));
 	}
-	agregarIslasLejanas(decorado, centro, guardar);
+	agregarIslasLejanas(decorado, centro, pintado);
 
 	// --- Despierta el Umbral: en código, listo desde el primer cuadro. ---
 	const umbral = kit && partida.umbral ? crearUmbralEscena(escena, partida, { reducido, sencillo: perfil.cesped === 'bajo' }) : undefined;
@@ -921,6 +925,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 }
 
 type Guardar = <T extends { dispose(): void }>(x: T) => T;
+type Pintado = (nombre: NombreTextura, color: string, plano?: boolean) => THREE.Material;
 
 /** Copias de una pieza del kit en su sitio. Las losas y peldaños se apoyan con la cara de arriba en su cota. */
 function instancias(c: Colocacion, moldes: Map<string, THREE.Object3D>): THREE.Object3D[] {
@@ -1000,7 +1005,7 @@ function planta(c: Colocacion, medidas: { ancho: number; alto: number; pivote: n
 }
 
 /** Siluetas simples mientras llegan las piezas del kit: la isla se lee desde el primer cuadro. */
-function agregarSustitutos(destino: THREE.Group, kit: DecoradoKit, piedras: Map<string, Triplanar>, guardar: Guardar) {
+function agregarSustitutos(destino: THREE.Group, kit: DecoradoKit, piedras: Map<string, Triplanar>, pintado: Pintado, guardar: Guardar) {
 	const grupo = new THREE.Group();
 	grupo.name = 'sustitutos';
 	const crema = piedras.get('piedra-crema')!.material;
@@ -1027,8 +1032,8 @@ function agregarSustitutos(destino: THREE.Group, kit: DecoradoKit, piedras: Map<
 			boveda.castShadow = boveda.receiveShadow = true;
 			grupo.add(boveda);
 		} else if (c.pieza === 'arbol') {
-			const corteza = guardar(new THREE.MeshStandardMaterial({ color: '#6E4A2C', roughness: 0.9 }));
-			const hojas = guardar(new THREE.MeshStandardMaterial({ color: '#3E7A3A', roughness: 0.9 }));
+			const corteza = pintado('corteza', '#6E4A2C');
+			const hojas = pintado('hojas', '#3E7A3A');
 			const tronco = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.32, 0.49, 3.4, 10)), corteza);
 			tronco.position.set(c.x, c.y + 1.7 - RAIZ_TRONCO, c.z);
 			tronco.castShadow = true;
@@ -1081,12 +1086,10 @@ function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']
 	lamPoza.receiveShadow = true;
 	destino.add(lamPoza);
 
-	// El agua avanza de píxel en píxel, como el resto del dibujo.
-	const paso = (metros: number) => (Math.floor(metros * POR_METRO) / LADO_TEXTURA) % 1;
 	return {
 		animar(t: number) {
-			vetas.offset.y = paso(t * 2.2);
-			onda.offset.set(paso(t * 0.12), paso(t * 0.2));
+			vetas.offset.y = pasoDePixel(t * 2.2);
+			onda.offset.set(pasoDePixel(t * 0.12), pasoDePixel(t * 0.2));
 		}
 	};
 }
@@ -1094,9 +1097,9 @@ function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']
 // --- Decorado de la primera isla (mundos guardados antes del kit) ---
 
 /** Árbol curvo, no voxel: tronco de cilindros que siguen una curva y copa redondeada. */
-function agregarArbol(destino: THREE.Group, decorado: DecoradoClasico, guardar: Guardar) {
+function agregarArbol(destino: THREE.Group, decorado: DecoradoClasico, pintado: Pintado) {
 	const { base, altura } = decorado.arbol;
-	const corteza = guardar(new THREE.MeshStandardMaterial({ color: '#8A5A36', roughness: 0.85 }));
+	const corteza = pintado('corteza', '#8A5A36');
 	const curva = new THREE.CatmullRomCurve3([
 		new THREE.Vector3(base.x, base.y - 0.2, base.z),
 		new THREE.Vector3(base.x + 0.15, base.y + altura * 0.3, base.z + 0.1),
@@ -1117,8 +1120,8 @@ function agregarArbol(destino: THREE.Group, decorado: DecoradoClasico, guardar: 
 		cil.castShadow = cil.receiveShadow = true;
 		destino.add(cil);
 	}
-	const hojas = guardar(new THREE.MeshStandardMaterial({ color: '#4F9A5C', roughness: 0.9 }));
-	const hojasClaras = guardar(new THREE.MeshStandardMaterial({ color: '#68B06A', roughness: 0.9 }));
+	const hojas = pintado('hojas', '#4F9A5C');
+	const hojasClaras = pintado('hojas', '#68B06A');
 	const copa = puntos[tramos];
 	const bolas: [number, number, number, number][] = [
 		[0, 0.6, 0, 2.1],
@@ -1171,9 +1174,9 @@ function agregarCascada(destino: THREE.Group, decorado: DecoradoClasico, guardar
 }
 
 /** Islas lejanas flotando: decorado sin colisión que la niebla funde. */
-function agregarIslasLejanas(destino: THREE.Group, centro: THREE.Vector3, guardar: Guardar) {
-	const roca = guardar(new THREE.MeshStandardMaterial({ color: '#8C7FA6', roughness: 1 }));
-	const pasto = guardar(new THREE.MeshStandardMaterial({ color: '#559C71', roughness: 1 }));
+function agregarIslasLejanas(destino: THREE.Group, centro: THREE.Vector3, pintado: Pintado) {
+	const roca = pintado('talla', '#8C7FA6', true);
+	const pasto = pintado('hojas', '#559C71', true);
 	const lejanas: [number, number, number, number][] = [
 		[-60, 6, -52, 4],
 		[64, 10, -42, 5],
