@@ -3,10 +3,10 @@
 // Babylon.js del ticket #6. Solo lee el estado de la partida; nunca decide reglas.
 //
 // Carga por etapas (regla de Myria: el juego carga al instante):
-// 1. Al crear la escena no se descarga nada: bloques con los colores base del kit, cielo de
-//    degradado y siluetas simples de arco, árbol, losas y rocas. Ya se puede jugar.
-// 2. En segundo plano, sin bloquear: piezas del kit (GLB cuantizado y comprimido), texturas de
-//    color, cielo panorámico, plantas y, según la calidad, relieve. Cada etapa se cambia en vivo.
+// 1. Al crear la escena no se descarga nada: las texturas son pixel art pintado en código
+//    (pixeles.ts), el cielo es un degradado y hay siluetas simples de arco, árbol, losas y rocas.
+//    Ya se puede jugar, y los bloques se ven como van a quedar desde el primer cuadro.
+// 2. En segundo plano, sin bloquear: piezas del kit (GLB cuantizado y comprimido), árbol y arco.
 // Kit 3D v1 de Arais: luz de atardecer con sol a la derecha (39° al este del norte, 19° de
 // altura), relleno lila, niebla lineal solo en la geometría y sombras suaves cercanas.
 import * as THREE from 'three';
@@ -29,7 +29,7 @@ import { distanciaMeta, opacidadAvatar, pasoPersecucion, pivote, posicionDeCamar
 import type { Vista } from './preferencias';
 import { PERFILES, resolucion, type Calidad, type Perfil } from './calidad';
 import { ARCO_V2, arbolPara } from './modelos-v2';
-import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, imagenKit, MATERIALES_KIT, PLANTAS, texturaKit } from './kit';
+import { ALTO_PIEZA, bajarModeloV2, bajarPiezas, esPlanta, MATERIALES_KIT, PLANTAS } from './kit';
 import { crearNubes, type Nubes } from './nubes';
 import { abrirArteFaro } from './arte-faro';
 import { crearRotulos, type Pieza, type Rotulo } from './rotulos';
@@ -38,6 +38,8 @@ import { alturaDesdeUv, crearMoldes, crearViento, mallasDeBrotes, mecer, type Vi
 import { DETALLES } from './cesped';
 import { crearUmbralEscena, type EscenaUmbral } from './umbral-escena';
 import { mallaDeSector, SUPERFICIES, type Malla, type Superficie } from './malla';
+import { LADO_TEXTURA, POR_METRO, type NombreTextura } from './pixeles';
+import { METROS, tenir, texturaPixel, texturaPlanta } from './texturas';
 import { materialTriplanar, type Triplanar } from './triplanar';
 
 export type { Calidad };
@@ -119,6 +121,15 @@ const LUZ = {
 
 /** Color base (sRGB) de las piedras de las piezas, para teñir la textura de piedra crema. */
 const PIEDRAS: Record<string, string> = { 'piedra-crema': '#E1CAA4', 'piedra-calida': '#D3BE9B', 'piedra-natural': '#C6B590' };
+
+/** Material de los modelos (por cómo empieza su nombre) → textura que lleva encima de su color. */
+const TEXTURA_DE: [string, NombreTextura][] = [
+	['Madera', 'corteza'],
+	['corteza', 'corteza'],
+	['Copa', 'hojas'],
+	['hojas', 'hojas'],
+	['Arenisca', 'talla']
+];
 
 const RAIZ_TRONCO = 0.102;
 
@@ -222,26 +233,30 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 	// --- Materiales: uno por superficie del kit, compartidos por todos los sectores, y su copia
 	// «cubierta» para el piso bajo losas, peldaños y poza (se dibuja un poco hacia atrás). ---
+	const mapas = new Map<NombreTextura, THREE.Texture>();
+	const mapa = (nombre: NombreTextura) => {
+		let t = mapas.get(nombre);
+		if (!t) mapas.set(nombre, (t = guardar(texturaPixel(nombre, anisotropia))));
+		return t;
+	};
 	const superficies = new Map<Superficie, Triplanar[]>();
 	for (const s of SUPERFICIES) {
 		const m = MATERIALES_KIT[s];
-		const par = [false, true].map((atras) =>
-			materialTriplanar({ color: m.color, aspereza: m.aspereza, escalaRelieve: m.relieve, eje: 'dominante', ao: true, bisel: true, atras })
-		);
+		const par = [false, true].map((atras) => materialTriplanar({ mapa: mapa(m.textura), canto: m.canto, ao: true, atras }));
 		for (const t of par) guardar(t.material);
 		superficies.set(s, par);
 	}
 	const listaOpaca = [0, 1].flatMap((i) => SUPERFICIES.map((s) => superficies.get(s)![i].material));
-	const kitAgua = MATERIALES_KIT['agua-turquesa'];
-	const aguaBloque = materialTriplanar({ color: kitAgua.color, aspereza: kitAgua.aspereza, escalaRelieve: kitAgua.relieve, eje: 'dominante', ao: true, bisel: true });
-	Object.assign(aguaBloque.material, { transparent: true, opacity: 0.55, depthWrite: false });
-	guardar(aguaBloque.material);
-	const listaVidrio = listaOpaca.map(() => aguaBloque.material);
+	// El vidrio trae su transparencia en la textura: marco firme y centro casi limpio.
+	const vidrioBloque = materialTriplanar({ mapa: mapa('vidrio'), canto: 0, ao: true });
+	Object.assign(vidrioBloque.material, { transparent: true, depthWrite: false });
+	guardar(vidrioBloque.material);
+	const listaVidrio = listaOpaca.map(() => vidrioBloque.material);
 
-	// Piedra de las piezas (losas, bordes, arco, rocas): misma textura, mezcla de tres proyecciones.
+	// Piedra de las piezas (losas, bordes, arco, rocas): una textura clara que tiñe cada color.
 	const piedras = new Map<string, Triplanar>();
 	for (const [nombre, color] of Object.entries(PIEDRAS)) {
-		const t = materialTriplanar({ color, aspereza: nombre === 'piedra-natural' ? 0.9 : 0.79, escalaRelieve: 0.7, eje: 'mezcla' });
+		const t = materialTriplanar({ mapa: mapa('talla'), color: tenir(new THREE.Color(color), 'talla') });
 		piedras.set(nombre, t);
 		guardar(t.material);
 	}
@@ -331,13 +346,13 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 
 	if (kit) {
 		sustitutos = agregarSustitutos(decorado, kit, piedras, guardar);
-		agua = kit.agua && agregarAgua(decorado, kit.agua, guardar);
+		agua = kit.agua && agregarAgua(decorado, kit.agua, mapa('agua'), guardar);
 		if (agua) animar.push(agua.animar);
 	} else if (partida.plantilla.decorado.estilo === 'clasico') {
 		const clasico: DecoradoClasico = partida.plantilla.decorado;
 		agregarArbol(decorado, clasico, guardar);
 		const cascada = agregarCascada(decorado, clasico, guardar);
-		animar.push((t) => (cascada.offset.y = (t * 0.9) % 1));
+		animar.push((t) => (cascada.offset.y = (Math.floor(t * 70) / LADO_TEXTURA) % 1));
 	}
 	agregarIslasLejanas(decorado, centro, guardar);
 
@@ -352,8 +367,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	guardar(moldes.mata);
 	guardar(moldes.tallo);
 	guardar(moldes.corola);
-	guardar(moldes.materialPasto);
-	guardar(moldes.materialFlor);
+	for (const d of moldes.materiales) guardar(d);
 	const vegetacion = new Map<string, THREE.InstancedMesh[]>();
 	const brotes = new THREE.Group();
 	escena.add(brotes);
@@ -502,20 +516,8 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	aplicarPerfil();
 
 	// --- Carga en segundo plano ---
-	const cache = new Map<string, Promise<THREE.Texture>>();
-	const textura = (archivo: string, color: boolean) => {
-		let p = cache.get(archivo);
-		if (!p) cache.set(archivo, (p = texturaKit(archivo, color, anisotropia).then((t) => guardar(t))));
-		return p;
-	};
-	const imagen = (archivo: string, mipmaps: boolean) => {
-		let p = cache.get(archivo);
-		if (!p) cache.set(archivo, (p = imagenKit(archivo, mipmaps).then((t) => guardar(t))));
-		return p;
-	};
-
 	let piezasListas: Promise<void> | undefined;
-	let plantasListas: Promise<void> | undefined;
+	let plantas: THREE.Group | undefined;
 	let modelosListos: Promise<void> | undefined;
 	let piezasMontadas: THREE.Group | undefined;
 
@@ -533,29 +535,12 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		};
 		// Lo que no se descarga va primero: el pasto y las nubes aparecen al instante.
 		await etapa('pasto y nubes', async () => sembrar());
+		if (kit && p.plantas) await etapa('plantas', async () => montarPlantas());
+		if (plantas) plantas.visible = p.plantas;
 		if (kit)
 			await etapa('piezas', () => {
 				piezasListas ??= montarPiezas();
 				return piezasListas;
-			});
-		await etapa('texturas', () =>
-			Promise.all(
-				SUPERFICIES.map(async (s) => {
-					const t = await textura(`texturas/${s}-albedo-${p.texturas}.webp`, true);
-					if (cerrada || p !== perfil) return;
-					for (const tri of superficies.get(s)!) tri.albedo(t, '#ffffff');
-					if (s === 'agua-turquesa') {
-						aguaBloque.albedo(t, '#ffffff');
-						agua?.albedo(t);
-					}
-					if (s === 'piedra-crema') for (const [nombre, tri] of piedras) tri.albedo(t, tinte(nombre));
-				})
-			)
-		);
-		if (kit && p.plantas)
-			await etapa('plantas', () => {
-				plantasListas ??= montarPlantas();
-				return plantasListas;
 			});
 		// El árbol y el arco nuevos llegan al final: solo cambian lo que se ve, no dónde chocas.
 		if (kit && piezasMontadas)
@@ -563,21 +548,23 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				modelosListos ??= montarModelosV2(arbolPara(p.cesped));
 				return modelosListos;
 			});
-		await etapa('relieve', () =>
-			Promise.all(
-				SUPERFICIES.map(async (s) => {
-					const t = p.relieve ? await textura(`texturas/${s}-normal-${p.texturas}.webp`, false) : null;
-					if (cerrada || p !== perfil) return;
-					for (const tri of superficies.get(s)!) tri.relieve(t);
-					if (s === 'agua-turquesa') {
-						aguaBloque.relieve(t);
-						agua?.relieve(t);
-					}
-					if (s === 'piedra-crema') for (const tri of piedras.values()) tri.relieve(t);
-				})
-			)
-		);
 		if (!cerrada && p === perfil) canvas.dataset.kit = 'listo';
+	}
+
+	/** Le pone textura de píxeles a una pieza que venía de un solo color, según el nombre de su material. */
+	const pixelados = new Map<string, THREE.Material>();
+	function pixelar(o: THREE.Mesh) {
+		const uno = (viejo: THREE.Material) => {
+			const m = viejo as THREE.MeshStandardMaterial;
+			const nombre = TEXTURA_DE.find(([empieza]) => m.name.startsWith(empieza))?.[1];
+			if (!nombre) return guardar(m);
+			const clave = `${nombre}|${m.color.getHexString()}`;
+			let nuevo = pixelados.get(clave);
+			if (!nuevo) pixelados.set(clave, (nuevo = guardar(materialTriplanar({ mapa: mapa(nombre), color: tenir(m.color, nombre) }).material)));
+			m.dispose();
+			return nuevo;
+		};
+		o.material = Array.isArray(o.material) ? o.material.map(uno) : uno(o.material);
 	}
 
 	async function montarPiezas() {
@@ -594,9 +581,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 				if (piedra) {
 					o.material = piedra.material;
 					viejo.dispose();
-				} else {
-					guardar(viejo);
-				}
+				} else pixelar(o);
 				guardar(o.geometry);
 				o.castShadow = true;
 				o.receiveShadow = true;
@@ -638,7 +623,7 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 			molde.traverse((o) => {
 				if (!(o instanceof THREE.Mesh)) return;
 				guardar(o.geometry);
-				for (const m of [o.material].flat()) guardar(m);
+				pixelar(o);
 				o.castShadow = true;
 				o.receiveShadow = true;
 			});
@@ -655,27 +640,19 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 		}
 	}
 
-	async function montarPlantas() {
-		if (!kit) return;
-		const plantas = new THREE.Group();
-		const materiales = new Map<string, THREE.MeshStandardMaterial>();
-		await Promise.all(
-			Object.keys(PLANTAS).map(async (id) => {
-				const mapa = await imagen(`plantas/${id}.webp`, true);
-				materiales.set(
-					id,
-					guardar(new THREE.MeshStandardMaterial({ map: mapa, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }))
-				);
-			})
-		);
-		if (cerrada) return;
+	function montarPlantas() {
+		if (!kit || plantas) return;
+		plantas = new THREE.Group();
+		const materiales = new Map<string, THREE.Material>();
 		for (const c of kit.colocaciones) {
-			if (c.pieza !== 'planta' || !c.sprite || !PLANTAS[c.sprite]) continue;
-			plantas.add(planta(c, PLANTAS[c.sprite], materiales.get(c.sprite)!, guardar));
-		for (const m of materiales.values()) {
-			mecer(m, viento, 0.12);
-			m.needsUpdate = true;
-		}
+			if (c.pieza !== 'planta' || !esPlanta(c.sprite)) continue;
+			let m = materiales.get(c.sprite);
+			if (!m) {
+				m = guardar(new THREE.MeshLambertMaterial({ map: guardar(texturaPlanta(c.sprite)), alphaTest: 0.4, side: THREE.DoubleSide }));
+				mecer(m, viento, 0.12);
+				materiales.set(c.sprite, m);
+			}
+			plantas.add(planta(c, PLANTAS[c.sprite], m, guardar));
 		}
 		decorado.add(plantas);
 	}
@@ -942,13 +919,6 @@ export function crearEscena(canvas: HTMLCanvasElement, partida: Partida, calidad
 	};
 }
 
-/** Tinte (lineal) que lleva la textura de piedra crema para dar el color de cada piedra. */
-function tinte(nombre: string): THREE.Color {
-	const base = new THREE.Color(PIEDRAS['piedra-crema']);
-	const propio = new THREE.Color(PIEDRAS[nombre] ?? PIEDRAS['piedra-crema']);
-	return new THREE.Color().setRGB(propio.r / base.r, propio.g / base.g, propio.b / base.b, THREE.LinearSRGBColorSpace);
-}
-
 type Guardar = <T extends { dispose(): void }>(x: T) => T;
 
 /** Copias de una pieza del kit en su sitio. Las losas y peldaños se apoyan con la cara de arriba en su cota. */
@@ -1087,42 +1057,13 @@ function agregarSustitutos(destino: THREE.Group, kit: DecoradoKit, piedras: Map<
 }
 
 /** Cascada (plano vertical con la textura corriendo, sin simular fluidos) y la poza de su labio. */
-function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']>, guardar: Guardar) {
+function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']>, mapa: THREE.Texture, guardar: Guardar) {
 	const ancho = agua.x1 - agua.x0;
 	const alto = agua.arriba - agua.abajo;
-	const color = MATERIALES_KIT['agua-turquesa'].color;
-
-	// Vetas de espuma hechas aquí (no hay que descargarlas): dan el movimiento desde el inicio.
-	const lienzo = document.createElement('canvas');
-	lienzo.width = 64;
-	lienzo.height = 128;
-	const ctx = lienzo.getContext('2d')!;
-	ctx.fillStyle = '#ffffff';
-	ctx.fillRect(0, 0, 64, 128);
-	ctx.fillStyle = '#c8f0ee';
-	ctx.fillRect(0, 0, 64, 128);
-	for (let i = 0; i < 26; i++) {
-		ctx.fillStyle = `rgb(${236 + (i % 4) * 5}, 255, 252)`;
-		ctx.fillRect((i * 23) % 64, (i * 53) % 128, 2 + (i % 3), 18 + (i % 5) * 8);
-	}
-	const vetas = guardar(new THREE.CanvasTexture(lienzo));
-	vetas.colorSpace = THREE.SRGBColorSpace;
-	vetas.wrapS = vetas.wrapT = THREE.RepeatWrapping;
-	vetas.repeat.set(ancho / 2, alto / 4);
-
+	const vetas = guardar(texturaPixel('caida'));
+	vetas.repeat.set(ancho / METROS, alto / METROS);
 	const caida = guardar(
-		new THREE.MeshStandardMaterial({
-			color,
-			map: vetas,
-			transparent: true,
-			opacity: 0.9,
-			roughness: 0.28,
-			metalness: 0,
-			emissive: new THREE.Color('#1B6E72'),
-			emissiveIntensity: 0.35,
-			depthWrite: false,
-			normalScale: new THREE.Vector2(0.5, 0.5)
-		})
+		new THREE.MeshLambertMaterial({ map: vetas, transparent: true, opacity: 0.94, emissive: '#1B6E72', emissiveIntensity: 0.35, depthWrite: false })
 	);
 	const lamina = new THREE.Mesh(guardar(new THREE.PlaneGeometry(ancho, alto)), caida);
 	lamina.position.set((agua.x0 + agua.x1) / 2, (agua.arriba + agua.abajo) / 2, agua.z + 0.01);
@@ -1130,40 +1071,21 @@ function agregarAgua(destino: THREE.Group, agua: NonNullable<DecoradoKit['agua']
 	destino.add(lamina);
 
 	const { poza } = agua;
-	const superficie = guardar(
-		new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0, transparent: true, opacity: 0.92, normalScale: new THREE.Vector2(0.5, 0.5) })
-	);
+	const onda = guardar(mapa.clone());
+	onda.repeat.set((poza.x1 - poza.x0) / METROS, (poza.z1 - poza.z0) / METROS);
+	const superficie = guardar(new THREE.MeshLambertMaterial({ map: onda, transparent: true, opacity: 0.94 }));
 	const lamPoza = new THREE.Mesh(guardar(new THREE.PlaneGeometry(poza.x1 - poza.x0, poza.z1 - poza.z0)), superficie);
 	lamPoza.rotation.x = -Math.PI / 2;
 	lamPoza.position.set((poza.x0 + poza.x1) / 2, poza.y, (poza.z0 + poza.z1) / 2);
 	lamPoza.receiveShadow = true;
 	destino.add(lamPoza);
 
-	let normalCaida: THREE.Texture | null = null;
-	let normalPoza: THREE.Texture | null = null;
-	let colorPoza: THREE.Texture | null = null;
+	// El agua avanza de píxel en píxel, como el resto del dibujo.
+	const paso = (metros: number) => (Math.floor(metros * POR_METRO) / LADO_TEXTURA) % 1;
 	return {
 		animar(t: number) {
-			vetas.offset.y = (t * 0.9) % 1;
-			if (normalCaida) normalCaida.offset.y = (t * 0.7) % 1;
-			if (normalPoza) normalPoza.offset.set((t * 0.05) % 1, (t * 0.08) % 1);
-			if (colorPoza) colorPoza.offset.set((t * 0.03) % 1, (t * 0.05) % 1);
-		},
-		albedo(t: THREE.Texture) {
-			colorPoza = guardar(t.clone());
-			colorPoza.repeat.set(poza.x1 - poza.x0, poza.z1 - poza.z0);
-			superficie.map = colorPoza;
-			superficie.color.set('#ffffff');
-			superficie.needsUpdate = true;
-		},
-		relieve(t: THREE.Texture | null) {
-			normalCaida = t ? guardar(t.clone()) : null;
-			normalPoza = t ? guardar(t.clone()) : null;
-			normalCaida?.repeat.set(ancho, alto);
-			normalPoza?.repeat.set(poza.x1 - poza.x0, poza.z1 - poza.z0);
-			caida.normalMap = normalCaida;
-			superficie.normalMap = normalPoza;
-			caida.needsUpdate = superficie.needsUpdate = true;
+			vetas.offset.y = paso(t * 2.2);
+			onda.offset.set(paso(t * 0.12), paso(t * 0.2));
 		}
 	};
 }
@@ -1218,20 +1140,8 @@ function agregarArbol(destino: THREE.Group, decorado: DecoradoClasico, guardar: 
 /** Cascada decorativa: una lámina de agua que corre, sin simular fluidos. */
 function agregarCascada(destino: THREE.Group, decorado: DecoradoClasico, guardar: Guardar): THREE.Texture {
 	const { x, z0, z1, arriba, abajo } = decorado.cascada;
-	const lienzo = document.createElement('canvas');
-	lienzo.width = 64;
-	lienzo.height = 128;
-	const ctx = lienzo.getContext('2d')!;
-	ctx.fillStyle = '#38A9AD';
-	ctx.fillRect(0, 0, 64, 128);
-	for (let i = 0; i < 26; i++) {
-		ctx.fillStyle = `rgba(230, 255, 252, ${0.15 + ((i * 37) % 10) / 30})`;
-		ctx.fillRect((i * 23) % 64, (i * 53) % 128, 2 + (i % 3), 18 + (i % 5) * 8);
-	}
-	const textura = guardar(new THREE.CanvasTexture(lienzo));
-	textura.colorSpace = THREE.SRGBColorSpace;
-	textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
-	textura.repeat.set(1, (arriba - abajo) / 6);
+	const textura = guardar(texturaPixel('caida'));
+	textura.repeat.set((z1 - z0) / METROS, (arriba - abajo) / METROS);
 	const agua = guardar(
 		new THREE.MeshStandardMaterial({
 			map: textura,

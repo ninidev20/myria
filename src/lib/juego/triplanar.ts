@@ -1,45 +1,26 @@
-// Material de piedra, pasto y tierra con las texturas del kit proyectadas en coordenadas del mundo
-// (1 repetición por metro), sin depender de las UV de la malla. Así un bloque puesto por el
-// jugador, una losa girada y el arco usan la misma textura sin cortes entre caras.
+// Material de piedra, pasto y tierra con el pixel art proyectado en coordenadas del mundo (32
+// píxeles por metro), sin depender de las UV de la malla. Así un bloque puesto por el jugador, una
+// losa girada y el arco usan la misma textura sin cortes entre caras.
 //
-// - `eje: 'dominante'` (bloques): cada cara es plana y alineada, así que basta una lectura por
-//   textura, la del eje de su normal. Es lo más barato para celulares.
-// - `eje: 'mezcla'` (piezas curvas): mezcla las tres proyecciones según la normal.
-// - El relieve usa la mezcla «whiteout» de normales de Ben Golus (convención OpenGL, verde +Y).
-// - Las texturas llegan después (carga por etapas): mientras tanto se usan una textura blanca de
-//   1×1 y una normal plana, y el color del material es el color base del kit. Cambiar de textura
-//   solo cambia un uniform: el material no se vuelve a compilar.
+// - Cada píxel toma una sola proyección, la del eje de su normal: es una lectura de textura (lo más
+//   barato para celulares) y los píxeles nunca salen mezclados ni borrosos.
+// - Los bloques llevan un canto de un píxel (atributo `bisel` de la malla): luz arriba y a la
+//   izquierda, sombra abajo y a la derecha. Se apaga de lejos, donde un píxel ya no se distingue.
+// - La luz es difusa (Lambert): el brillo lo trae pintado la textura.
 import * as THREE from 'three';
+import { POR_METRO } from './pixeles';
+import { METROS } from './texturas';
 
-export type Triplanar = {
-	material: THREE.MeshStandardMaterial;
-	/** Pone el albedo (sRGB) y el color que lo multiplica (blanco si la textura ya trae el color). */
-	albedo(textura: THREE.Texture, color: THREE.ColorRepresentation): void;
-	relieve(textura: THREE.Texture | null): void;
-};
-
-export const BLANCA = (() => {
-	const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-	t.colorSpace = THREE.SRGBColorSpace;
-	t.needsUpdate = true;
-	return t;
-})();
-
-export const NORMAL_PLANA = (() => {
-	const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
-	t.needsUpdate = true;
-	return t;
-})();
+export type Triplanar = { material: THREE.MeshLambertMaterial };
 
 type Opciones = {
-	color: THREE.ColorRepresentation;
-	aspereza: number;
-	escalaRelieve: number;
-	eje: 'dominante' | 'mezcla';
+	mapa: THREE.Texture;
+	/** Lo que multiplica a la textura (blanco si ya trae su color). */
+	color?: THREE.ColorRepresentation;
 	/** Oclusión ambiental por vértice (los bloques la traen en el atributo color). */
 	ao?: boolean;
-	/** Microbisel sugerido en el sombreado (atributo `bisel` de la malla de bloques). */
-	bisel?: boolean;
+	/** Fuerza del canto pixelado de cada bloque, de 0 a 1; sin él no se pide el atributo `bisel`. */
+	canto?: number;
 	/**
 	 * Se dibuja un poco hacia atrás en profundidad: para el piso bajo una losa, que así nunca
 	 * parpadea contra ella y aun así tapa el vacío que deja ver el bisel del borde.
@@ -48,22 +29,17 @@ type Opciones = {
 };
 
 export function materialTriplanar(o: Opciones): Triplanar {
-	const material = new THREE.MeshStandardMaterial({
-		color: o.color,
-		roughness: o.aspereza,
-		metalness: 0,
+	const conCanto = o.canto !== undefined;
+	const material = new THREE.MeshLambertMaterial({
+		color: o.color ?? '#ffffff',
 		vertexColors: !!o.ao,
 		polygonOffset: !!o.atras,
 		polygonOffsetFactor: o.atras ? 2 : 0,
 		polygonOffsetUnits: o.atras ? 4 : 0
 	});
-	const uniforms = {
-		mapaTri: { value: BLANCA as THREE.Texture },
-		normalTri: { value: NORMAL_PLANA as THREE.Texture },
-		escalaRelieve: { value: 0 }
-	};
-	material.defines = { ...(material.defines ?? {}), ...(o.eje === 'dominante' ? { TRI_DOMINANTE: '' } : {}), ...(o.bisel ? { CON_BISEL: '' } : {}) };
-	material.customProgramCacheKey = () => `tri-${o.eje}-${!!o.bisel}`;
+	const uniforms = { mapaTri: { value: o.mapa }, canto: { value: o.canto ?? 0 } };
+	material.defines = { ...(material.defines ?? {}), ...(conCanto ? { CON_BISEL: '' } : {}) };
+	material.customProgramCacheKey = () => `tri-${conCanto}`;
 	material.onBeforeCompile = (s) => {
 		Object.assign(s.uniforms, uniforms);
 		s.vertexShader = s.vertexShader
@@ -101,95 +77,38 @@ export function materialTriplanar(o: Opciones): Triplanar {
 				'#include <common>',
 				`#include <common>
 				uniform sampler2D mapaTri;
-				uniform sampler2D normalTri;
-				uniform float escalaRelieve;
+				uniform float canto;
 				varying vec3 vPosTri;
 				varying vec3 vNormalTri;
 				#ifdef CON_BISEL
 				varying vec3 vBisel;
-				#endif
-				vec3 pesosTri(vec3 n) {
-					#ifdef TRI_DOMINANTE
-					vec3 a = abs(n);
-					return a.x >= a.y && a.x >= a.z ? vec3(1.0, 0.0, 0.0) : a.y >= a.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-					#else
-					vec3 w = pow(abs(n), vec3(4.0));
-					return w / (w.x + w.y + w.z);
-					#endif
-				}
-				vec3 signoTri(vec3 n) { return vec3(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0); }`
+				#endif`
 			)
 			.replace(
 				'#include <map_fragment>',
 				`{
-					vec3 nT = normalize(vNormalTri);
-					vec3 wT = pesosTri(nT);
-					vec3 sT = signoTri(nT);
-					vec2 uvX = vec2(vPosTri.z * sT.x, vPosTri.y);
-					vec2 uvY = vec2(vPosTri.x * sT.y, vPosTri.z);
-					vec2 uvZ = vec2(-vPosTri.x * sT.z, vPosTri.y);
-					vec4 colorT = vec4(0.0);
-					if (wT.x > 0.0) colorT += texture2D(mapaTri, uvX) * wT.x;
-					if (wT.y > 0.0) colorT += texture2D(mapaTri, uvY) * wT.y;
-					if (wT.z > 0.0) colorT += texture2D(mapaTri, uvZ) * wT.z;
-					diffuseColor *= colorT;
+					vec3 nT = vNormalTri;
+					vec3 aT = abs(nT);
+					// Los gradientes salen de la posición, que es continua: así no se marca una línea
+					// donde cambia el eje.
+					vec3 p = vPosTri / ${METROS.toFixed(1)};
+					vec3 gx = dFdx(p);
+					vec3 gy = dFdy(p);
+					vec2 uvT; vec2 dx; vec2 dy;
+					if (aT.y >= aT.x && aT.y >= aT.z) { uvT = vec2(p.x, -p.z); dx = gx.xz; dy = gy.xz; }
+					else if (aT.x >= aT.z) { uvT = vec2(nT.x > 0.0 ? -p.z : p.z, p.y); dx = gx.zy; dy = gy.zy; }
+					else { uvT = vec2(nT.z > 0.0 ? p.x : -p.x, p.y); dx = gx.xy; dy = gy.xy; }
+					diffuseColor *= textureGrad(mapaTri, uvT, dx, dy);
 					#ifdef CON_BISEL
-					vec2 bq = min(vBisel.xy, 1.0 - vBisel.xy);
-					float borde = min(bq.x, bq.y);
-					float canto = 1.0 - smoothstep(0.0, 0.05, borde);
-					float brillo = smoothstep(0.025, 0.06, borde) * (1.0 - smoothstep(0.06, 0.1, borde));
-					diffuseColor.rgb *= mix(1.0, 0.86, canto * vBisel.z);
-					diffuseColor.rgb += diffuseColor.rgb * 0.05 * brillo * vBisel.z;
+					vec2 q = floor(vBisel.xy * ${POR_METRO.toFixed(1)});
+					vec2 fino = fwidth(vBisel.xy) * ${POR_METRO.toFixed(1)};
+					float ver = canto * vBisel.z * (1.0 - smoothstep(0.7, 2.0, max(fino.x, fino.y)));
+					float sombraT = max(step(q.y, 0.5), step(${(POR_METRO - 1.5).toFixed(1)}, q.x));
+					float luzT = max(step(${(POR_METRO - 1.5).toFixed(1)}, q.y), step(q.x, 0.5)) * (1.0 - sombraT);
+					diffuseColor.rgb *= 1.0 - 0.5 * ver * sombraT + 0.3 * ver * luzT;
 					#endif
-				}`
-			)
-			.replace(
-				'#include <normal_fragment_maps>',
-				`#include <normal_fragment_maps>
-				if (escalaRelieve > 0.0) {
-					vec3 nG = normalize(vNormalTri) * faceDirection;
-					vec3 wG = pesosTri(nG);
-					vec3 sG = signoTri(nG);
-					vec2 uvX = vec2(vPosTri.z * sG.x, vPosTri.y);
-					vec2 uvY = vec2(vPosTri.x * sG.y, vPosTri.z);
-					vec2 uvZ = vec2(-vPosTri.x * sG.z, vPosTri.y);
-					vec3 nMundo = vec3(0.0);
-					vec2 esc = vec2(escalaRelieve);
-					if (wG.x > 0.0) {
-						vec3 t = texture2D(normalTri, uvX).xyz * 2.0 - 1.0;
-						t.xy *= esc;
-						t.x *= sG.x;
-						t = vec3(t.xy + nG.zy, abs(t.z) * nG.x);
-						nMundo += t.zyx * wG.x;
-					}
-					if (wG.y > 0.0) {
-						vec3 t = texture2D(normalTri, uvY).xyz * 2.0 - 1.0;
-						t.xy *= esc;
-						t.x *= sG.y;
-						t = vec3(t.xy + nG.xz, abs(t.z) * nG.y);
-						nMundo += t.xzy * wG.y;
-					}
-					if (wG.z > 0.0) {
-						vec3 t = texture2D(normalTri, uvZ).xyz * 2.0 - 1.0;
-						t.xy *= esc;
-						t.x *= -sG.z;
-						t = vec3(t.xy + nG.xy, abs(t.z) * nG.z);
-						nMundo += t.xyz * wG.z;
-					}
-					normal = normalize(mat3(viewMatrix) * nMundo);
 				}`
 			);
 	};
-
-	return {
-		material,
-		albedo(textura, color) {
-			uniforms.mapaTri.value = textura;
-			material.color.set(color);
-		},
-		relieve(textura) {
-			uniforms.normalTri.value = textura ?? NORMAL_PLANA;
-			uniforms.escalaRelieve.value = textura ? o.escalaRelieve : 0;
-		}
-	};
+	return { material };
 }

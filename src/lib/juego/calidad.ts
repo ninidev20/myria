@@ -2,7 +2,8 @@
 //
 // Regla de Myria: el juego carga al instante. Los tres perfiles arrancan igual (colores lisos y
 // el mismo cielo hecho en código, sin descargar nada del kit) y cambian lo que llega después: qué
-// tamaño de textura, si hay relieve (mapa normal), qué sombra, cuánto pasto, flores y nubes.
+// sombra, cuántas plantas, cuánto pasto, flores y nubes. Las texturas son las mismas: pixel art
+// pintado en código (pixeles.ts).
 //
 // Calidad automática: si el jugador no eligió una, se adivina por el equipo (la tarjeta de video
 // que dice el navegador, núcleos, memoria y si es táctil) y, mientras se juega, se baja sola si
@@ -23,10 +24,6 @@ export type Perfil = {
 	/** Lado del mapa de sombras; 0 = sin sombras. */
 	sombras: 0 | 1024 | 2048;
 	sombraSuave: boolean;
-	/** Lado de las texturas del kit. */
-	texturas: 512 | 1024;
-	/** Mapas normales (relieve fino); en bajo no se descargan. */
-	relieve: boolean;
 	plantas: boolean;
 	/** Matas de pasto (cinco hojas cada una) por metro cuadrado de jade. */
 	pasto: number;
@@ -39,9 +36,9 @@ export type Perfil = {
 };
 
 export const PERFILES: Record<Calidad, Perfil> = {
-	bajo: { pixeles: 1, megapixeles: 1, antialias: false, sombras: 0, sombraSuave: false, texturas: 512, relieve: false, plantas: false, pasto: 2, flores: 0.12, nubes: 0.3, cesped: 'bajo' },
-	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, sombras: 1024, sombraSuave: false, texturas: 512, relieve: true, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8, cesped: 'medio' },
-	alto: { pixeles: 2, megapixeles: 4, antialias: true, sombras: 2048, sombraSuave: true, texturas: 1024, relieve: true, plantas: true, pasto: 22, flores: 1, nubes: 1, cesped: 'alto' }
+	bajo: { pixeles: 1, megapixeles: 1, antialias: false, sombras: 0, sombraSuave: false, plantas: false, pasto: 2, flores: 0.12, nubes: 0.3, cesped: 'bajo' },
+	medio: { pixeles: 1.5, megapixeles: 2, antialias: false, sombras: 1024, sombraSuave: false, plantas: true, pasto: 11, flores: 0.6, nubes: 0.8, cesped: 'medio' },
+	alto: { pixeles: 2, megapixeles: 4, antialias: true, sombras: 2048, sombraSuave: true, plantas: true, pasto: 22, flores: 1, nubes: 1, cesped: 'alto' }
 };
 
 export const esCalidad = (v: unknown): v is Calidad => typeof v === 'string' && (CALIDADES as readonly string[]).includes(v);

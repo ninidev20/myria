@@ -3,12 +3,14 @@
 // - El viento es un shader: cada vértice se mueve según su altura en la planta (la raíz quieta,
 //   la punta se mece), con una ola suave y ráfagas que cruzan la isla. Al pasar el jugador, el
 //   pasto se aparta.
-// - Una mata son cinco hojas curvas en una sola geometría; cada sector dibuja todas sus matas con
-//   un InstancedMesh, y las flores con dos más (tallos y corolas).
+// - Una mata son dos planos cruzados con su dibujo de píxeles; cada sector dibuja todas sus matas
+//   con un InstancedMesh, y las flores con dos más (tallos y corolas).
 // - Las hojas llevan la normal hacia arriba por las dos caras: así se iluminan como el pasto del
 //   suelo y no se oscurecen al verlas por detrás.
 import * as THREE from 'three';
 import { CAMPOS, type Brotes } from './pasto';
+import type { NombrePlanta } from './pixeles';
+import { texturaPlanta } from './texturas';
 
 export type Viento = {
 	tiempo: { value: number };
@@ -78,106 +80,39 @@ export function mecer(material: THREE.Material, viento: Viento, fuerza: number) 
 	material.customProgramCacheKey = () => `${clave()}|mecer`;
 }
 
-/** Arma una geometría de hojas o planos a partir de vértices con altura y color. */
-function geometriaDe(posiciones: number[], alturas: number[], colores: number[], indices: number[]) {
-	const g = new THREE.BufferGeometry();
-	g.setAttribute('position', new THREE.Float32BufferAttribute(posiciones, 3));
-	g.setAttribute('altura', new THREE.Float32BufferAttribute(alturas, 1));
-	g.setAttribute('color', new THREE.Float32BufferAttribute(colores, 3));
-	const normales = new Float32Array(posiciones.length);
-	for (let i = 1; i < normales.length; i += 3) normales[i] = 1;
-	g.setAttribute('normal', new THREE.BufferAttribute(normales, 3));
-	g.setIndex(indices);
-	g.computeBoundingSphere();
-	return g;
-}
-
-/** Una mata: cinco hojas curvas que salen de casi el mismo punto. */
-export function geometriaMata(): THREE.BufferGeometry {
-	const raiz = new THREE.Color('#2F5A24');
-	const medio = new THREE.Color('#5E9640');
-	const punta = new THREE.Color('#B8D676');
+/** Dos planos cruzados con el dibujo de una planta: `ancho` × `alto` metros, desde la altura `y`. */
+export function geometriaCruz(ancho: number, alto: number, y = 0, alturas: [number, number] = [0, 1]): THREE.BufferGeometry {
 	const pos: number[] = [];
+	const uv: number[] = [];
 	const alt: number[] = [];
-	const col: number[] = [];
 	const idx: number[] = [];
-	const HOJAS = 5;
-	const TRAMOS = 3;
-	let s = 11;
-	const azar = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-	for (let h = 0; h < HOJAS; h++) {
-		const angulo = (h / HOJAS) * Math.PI * 2 + azar() * 0.9;
-		const ox = Math.cos(angulo) * 0.04 * azar();
-		const oz = Math.sin(angulo) * 0.04 * azar();
-		const largo = 0.34 + azar() * 0.22;
-		const curva = 0.1 + azar() * 0.12;
-		const ancho = 0.035 + azar() * 0.02;
-		// Cada hoja mira hacia un lado distinto y se inclina hacia afuera.
-		const lado = angulo + Math.PI / 2 + (azar() - 0.5) * 0.8;
-		const lx = Math.cos(lado);
-		const lz = Math.sin(lado);
-		const base = pos.length / 3;
-		for (let t = 0; t <= TRAMOS; t++) {
-			const k = t / TRAMOS;
-			const cx = ox + Math.cos(angulo) * curva * k * k;
-			const cz = oz + Math.sin(angulo) * curva * k * k;
-			const cy = largo * k;
-			const w = ancho * Math.pow(1 - k, 0.8) + 0.002;
-			pos.push(cx - lx * w, cy, cz - lz * w, cx + lx * w, cy, cz + lz * w);
-			alt.push(k, k);
-			const c = k < 0.5 ? raiz.clone().lerp(medio, k * 2) : medio.clone().lerp(punta, (k - 0.5) * 2);
-			col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-			if (t < TRAMOS) {
-				const a = base + t * 2;
-				idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-			}
-		}
-	}
-	return geometriaDe(pos, alt, col, idx);
-}
-
-/** Tallo de flor: dos planos finos cruzados. */
-export function geometriaTallo(): THREE.BufferGeometry {
-	const c = new THREE.Color('#3F6E2E');
-	const alto = 0.26;
-	const w = 0.008;
-	const pos: number[] = [];
-	const alt: number[] = [];
-	const col: number[] = [];
-	const idx: number[] = [];
-	for (const [lx, lz] of [
+	for (const [cx, cz] of [
 		[1, 0],
 		[0, 1]
 	]) {
 		const b = pos.length / 3;
-		pos.push(-lx * w, 0, -lz * w, lx * w, 0, lz * w, -lx * w * 0.6, alto, -lz * w * 0.6, lx * w * 0.6, alto, lz * w * 0.6);
-		alt.push(0, 0, 1, 1);
-		for (let i = 0; i < 4; i++) col.push(c.r, c.g, c.b);
-		idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+		for (const [u, v] of [
+			[0, 0],
+			[1, 0],
+			[1, 1],
+			[0, 1]
+		]) {
+			pos.push((u - 0.5) * ancho * cx, y + v * alto, (u - 0.5) * ancho * cz);
+			uv.push(u, v);
+			alt.push(alturas[v]);
+		}
+		idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
 	}
-	return geometriaDe(pos, alt, col, idx);
-}
-
-/** Corola: cinco pétalos redondeados alrededor de un centro tibio, un poco en cuenco. */
-export function geometriaCorola(): THREE.BufferGeometry {
-	const alto = 0.27;
-	const centro = new THREE.Color('#FFE08A');
-	const petalo = new THREE.Color('#FFFFFF');
-	const pos: number[] = [0, alto + 0.006, 0];
-	const alt: number[] = [1];
-	const col: number[] = [centro.r, centro.g, centro.b];
-	const idx: number[] = [];
-	const PUNTOS = 30;
-	for (let i = 0; i < PUNTOS; i++) {
-		const a = (i / PUNTOS) * Math.PI * 2;
-		// Cinco lóbulos: el radio sube y baja como pétalos.
-		const r = 0.03 + 0.045 * Math.pow(Math.abs(Math.cos((a * 5) / 2)), 0.7);
-		pos.push(Math.cos(a) * r, alto + r * 0.25, Math.sin(a) * r);
-		alt.push(1);
-		col.push(petalo.r, petalo.g, petalo.b);
-		idx.push(0, 1 + i, 1 + ((i + 1) % PUNTOS));
-	}
-	return geometriaDe(pos, alt, col, idx);
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	g.setAttribute('altura', new THREE.Float32BufferAttribute(alt, 1));
+	const normales = new Float32Array(pos.length);
+	for (let i = 1; i < normales.length; i += 3) normales[i] = 1;
+	g.setAttribute('normal', new THREE.BufferAttribute(normales, 3));
+	g.setIndex(idx);
+	g.computeBoundingSphere();
+	return g;
 }
 
 /** Colores de flor de la paleta de Myria (marfil, mostaza, coral, lila, rosa, blanco). */
@@ -188,15 +123,31 @@ export type Moldes = {
 	tallo: THREE.BufferGeometry;
 	corola: THREE.BufferGeometry;
 	materialPasto: THREE.Material;
-	materialFlor: THREE.Material;
+	materialTallo: THREE.Material;
+	materialCorola: THREE.Material;
+	/** Materiales y texturas, para liberarlos. */
+	materiales: { dispose(): void }[];
 };
 
 export function crearMoldes(viento: Viento): Moldes {
-	const materialPasto = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
-	mecer(materialPasto, viento, 0.16);
-	const materialFlor = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7, metalness: 0 });
-	mecer(materialFlor, viento, 0.1);
-	return { mata: geometriaMata(), tallo: geometriaTallo(), corola: geometriaCorola(), materialPasto, materialFlor };
+	const materiales: { dispose(): void }[] = [];
+	const material = (dibujo: NombrePlanta, fuerza: number) => {
+		const map = texturaPlanta(dibujo);
+		const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide });
+		mecer(m, viento, fuerza);
+		materiales.push(map, m);
+		return m;
+	};
+	// Tamaños a 32 píxeles por metro: el píxel de una planta mide lo mismo que el de un bloque.
+	return {
+		mata: geometriaCruz(16 / 32, 18 / 32),
+		tallo: geometriaCruz(9 / 32, 9 / 32),
+		corola: geometriaCruz(5 / 32, 5 / 32, 7 / 32, [1, 1]),
+		materialPasto: material('mata', 0.16),
+		materialTallo: material('tallo', 0.1),
+		materialCorola: material('corola', 0.1),
+		materiales
+	};
 }
 
 /** Las mallas de pasto y flores de un sector. Comparten geometría y material: solo se libera lo propio. */
@@ -228,8 +179,8 @@ export function mallasDeBrotes(brotes: Brotes, moldes: Moldes): THREE.InstancedM
 
 	const nFlores = brotes.flores.length / CAMPOS;
 	if (nFlores) {
-		const tallos = new THREE.InstancedMesh(moldes.tallo, moldes.materialFlor, nFlores);
-		const corolas = new THREE.InstancedMesh(moldes.corola, moldes.materialFlor, nFlores);
+		const tallos = new THREE.InstancedMesh(moldes.tallo, moldes.materialTallo, nFlores);
+		const corolas = new THREE.InstancedMesh(moldes.corola, moldes.materialCorola, nFlores);
 		for (let i = 0; i < nFlores; i++) {
 			const b = brotes.flores.subarray(i * CAMPOS, i * CAMPOS + CAMPOS);
 			p.set(b[0], b[1] - 0.02, b[2]);
