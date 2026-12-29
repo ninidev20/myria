@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { empezoPartida } from '#lib/latido.ts';
 	import { pagina } from '#lib/rutas.ts';
 	// Jugar un mundo de Mis mundos: la isla en primera persona, con los controles del paquete
 	// Isla Umbral (escritorio y táctil). Las reglas viven en el núcleo (Partida); esta página solo
@@ -184,6 +185,7 @@
 			estado = 'jugando';
 			// Para medir cuánto tarda en poder moverse (pruebas/isla-umbral.mjs).
 			performance.mark('myria:jugable');
+			empezoPartida();
 			void escena.completa.then(() => performance.mark('myria:kit'));
 
 			const medir = () => escena?.tamano(innerWidth, innerHeight);

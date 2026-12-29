@@ -256,8 +256,8 @@
 					<div>
 						<dt>Contador de jugadores</dt>
 						<dd>
-							Un número anónimo de cuántas personas juegan ahora. Viene activado, no te identifica ni
-							dice qué juegas, y puedes apagarlo.
+							Un número anónimo de cuántas personas juegan ahora y cuántas partidas hubo. Viene activado, no
+							te identifica ni dice a qué mundo entras, y <a href="https://ninidev20.dev/privacidad">puedes apagarlo</a>.
 						</dd>
 					</div>
 					<div>

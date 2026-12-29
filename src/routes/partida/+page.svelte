@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { empezoPartida } from '#lib/latido.ts';
 	import { pagina } from '#lib/rutas.ts';
 	// Una partida de un juego del catálogo: la ficha (jugar solo o invitar), la entrada por un
 	// link de invitación y el juego. La partida vive en el navegador del anfitrión y termina
@@ -129,6 +130,7 @@
 		sesion = s;
 		Juego = P;
 		pantalla = 'jugando';
+		empezoPartida();
 	}
 
 	async function jugarSolo(tutorial = false) {
