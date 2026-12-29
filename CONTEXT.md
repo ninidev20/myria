@@ -163,8 +163,8 @@ _Evitar_: chat abierto, chat general
 ## Métricas
 
 **Contador de jugadores**:
-El número agregado y anónimo de jugadores conectados al servicio oficial en este momento.
-_Evitar_: usuarios activos, jugadores en línea (si se refiere a todo Myria)
+El número anónimo de personas que juegan Myria en ninidev20.dev en este momento, a solas o en grupo, y de partidas que empezaron.
+_Evitar_: usuarios activos
 
 **Telemetría**:
 Datos de uso para mejorar Myria, apagados por defecto y que cada jugador decide activar.

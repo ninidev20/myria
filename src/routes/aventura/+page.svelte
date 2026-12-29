@@ -3,6 +3,7 @@
 	// pestaña; el juego está en src/lib/aventura/Aventura.svelte.
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { empezoPartida } from '#lib/latido.ts';
 	import { pagina } from '#lib/rutas.ts';
 	import { leerAventura } from '@myria/nucleo';
 	import Aventura from '#lib/aventura/Aventura.svelte';
@@ -51,7 +52,9 @@
 				const actual = (await almacen.listar()).find((m) => m.id === id) ?? mundo;
 				const bloques = await almacen.leerBloques(id);
 				const otra = leerAventura(actual.aventura);
-				if (!cerrado) abierto = { almacen, mundo: conAventura(actual, otra.ok ? otra.aventura : leida.aventura), bloques };
+				if (cerrado) return;
+				empezoPartida();
+				abierto = { almacen, mundo: conAventura(actual, otra.ok ? otra.aventura : leida.aventura), bloques };
 			} catch {
 				error = 'No se pudo abrir este mundo. Sus datos pueden estar dañados.';
 			}
