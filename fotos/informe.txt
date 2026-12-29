@@ -1,0 +1,30 @@
+chromium antes: {"titulo":"Isla Umbral · Myria","sw":1,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+firefox antes: {"titulo":"Isla Umbral · Myria","sw":1,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+chromium pausa: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+chromium otra visita: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+firefox pausa: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+firefox otra visita: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+webkit antes: {"titulo":"Isla Umbral · Myria","sw":1,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+chromium al reabrir: {"titulo":"Mis mundos · Myria","sw":1,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+chromium 320: 19 ms, 49 KB, {"sale":0,"rotas":[]}
+chromium 360: 33 ms, 49 KB, {"sale":0,"rotas":[]}
+chromium 390: 19 ms, 49 KB, {"sale":0,"rotas":[]}
+chromium 768: 19 ms, 49 KB, {"sale":0,"rotas":[]}
+chromium 1366: 22 ms, 86 KB, {"sale":0,"rotas":[]}
+chromium 1920: 16 ms, 86 KB, {"sale":0,"rotas":[]}
+firefox al reabrir: {"titulo":"Mis mundos · Myria","sw":1,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+firefox 320: 72 ms, 55 KB, {"sale":0,"rotas":[]}
+firefox 360: 69 ms, 55 KB, {"sale":0,"rotas":[]}
+firefox 390: 55 ms, 55 KB, {"sale":0,"rotas":[]}
+firefox 768: 58 ms, 55 KB, {"sale":0,"rotas":[]}
+firefox 1366: 56 ms, 93 KB, {"sale":0,"rotas":[]}
+firefox 1920: 86 ms, 93 KB, {"sale":0,"rotas":[]}
+webkit pausa: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+webkit otra visita: {"titulo":"Myria, próximamente · NiniDev20","sw":0,"caches":[],"mundos":["Isla Umbral"]}
+webkit al reabrir: {"titulo":"Mis mundos · Myria","sw":0,"caches":["myria@/myria/-1798517327827"],"mundos":["Isla Umbral"]}
+webkit 320: 37 ms, 49 KB, {"sale":0,"rotas":[]}
+webkit 360: 33 ms, 49 KB, {"sale":0,"rotas":[]}
+webkit 390: 45 ms, 49 KB, {"sale":0,"rotas":[]}
+webkit 768: 30 ms, 49 KB, {"sale":0,"rotas":[]}
+webkit 1366: 34 ms, 86 KB, {"sale":0,"rotas":[]}
+webkit 1920: 62 ms, 86 KB, {"sale":0,"rotas":[]}
