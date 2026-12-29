@@ -6,6 +6,13 @@ Myria es una plataforma open source de [NiniDev20](https://ninidev20.dev) para c
 
 > Estado: fase 0. Ya hay una primera isla jugable, **Isla Umbral**: desde Mis mundos abres un mundo, caminas en primera persona y pones o quitas bloques, y todo se guarda en tu navegador. El resto de la app (Explorar, Mods, Galería) sigue siendo vista previa con ejemplos.
 
+## En pausa (2026-12-28)
+
+Ricardo dejó Myria como «Próximamente». Mientras `EN_PAUSA` sea `true` en `herramientas/construir.ts`, `bun run build` publica la página de `pausa/` en todas las direcciones del juego. El código, las ramas y los mundos guardados en cada navegador siguen igual.
+
+- **Volver a abrirla:** `EN_PAUSA = false` y fusionar a `main`. Cuando responda en vivo, cambiar su estado en la web (`src/lib/juegos.ts` de `ninidev20.dev`).
+- **Trabajar en el juego mientras tanto:** `bun run dev`, o `MYRIA_JUEGO=1 bun run build` para construirlo. Las pruebas de GitHub ya lo hacen así.
+
 ## Isla Umbral (primer paseo jugable)
 
 - `/aventura?mundo=<id>` abre una aventura de Mis mundos: un pueblo con comerciante, un solar que se compra con cristales, el guardián del claro y un puente que reparar. Las reglas viven en `paquetes/nucleo/src/aventura/` y el plan en `docs/specs/mundo-principal.md`.

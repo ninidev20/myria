@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+# Myria está en pausa, pero las pruebas siguen jugando el juego (herramientas/construir.ts).
+env:
+  MYRIA_JUEGO: 1
+
 concurrency:
   group: pruebas-${{ github.ref }}
   cancel-in-progress: true
