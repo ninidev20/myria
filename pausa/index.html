@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- La página «Próximamente» de Myria. Sale en lugar del juego mientras EN_PAUSA sea true en herramientas/construir.ts. -->
+<html lang="es">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<meta name="theme-color" content="#0c0b1d" />
+		<!-- El subdominio manda a la misma dirección en ninidev20.dev, como siempre (static/redirigir.js). -->
+		<script>
+			if (location.hostname === 'myria.ninidev20.dev')
+				location.replace('https://ninidev20.dev/myria' + location.pathname.replace(/^\/myria(?=\/|$)/, '') + location.search + location.hash);
+		</script>
+		<title>Myria, próximamente · NiniDev20</title>
+		<meta name="description" content="Myria, los mundos de bloques de NiniDev20, está en camino. Mientras tanto hay otros juegos para abrir en el navegador." />
+		<meta property="og:title" content="Myria, próximamente" />
+		<meta property="og:description" content="Myria, los mundos de bloques de NiniDev20, está en camino. Mientras tanto hay otros juegos para abrir en el navegador." />
+		<meta property="og:image" content="https://ninidev20.dev/myria/compartir.jpg" />
+		<meta property="og:url" content="https://ninidev20.dev/myria/" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="icon" href="/myria/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/myria/apple-touch-icon.png" />
+		<style>
+			:root { --fondo: #0c0b1d; --acento: #7ef0d2; --texto: #fff; --suave: #c4c0e6; }
+			* { box-sizing: border-box; }
+			body { margin: 0; background: var(--fondo); color: var(--texto); font: 1.0625rem/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; }
+			.ancho { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
+			.casa { position: absolute; z-index: 1; top: max(0.75rem, env(safe-area-inset-top)); left: max(0.75rem, env(safe-area-inset-left)); display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--fondo) 82%, transparent); color: #fff; font-weight: 700; text-decoration: none; }
+			.arte { position: relative; height: 58svh; min-height: 17rem; max-height: 42rem; background: #8d74c9; }
+			.arte img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 52% 15%; }
+			.arte::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, var(--fondo)); }
+			.dice { position: relative; margin-top: -5.5rem; }
+			.pronto { display: inline-block; margin: 0; padding: 0.3rem 0.8rem; border-radius: 0.5rem; background: var(--acento); color: var(--fondo); font-weight: 800; }
+			h1 { margin: 0.35rem 0 0; font-size: clamp(3.4rem, 13vw, 7rem); font-weight: 800; line-height: 1; letter-spacing: -0.045em; }
+			.frase { margin: 0.5rem 0 0; color: var(--acento); font-size: clamp(1.2rem, 3vw, 1.6rem); font-weight: 700; line-height: 1.3; }
+			.dice p:not([class]) { max-width: 38rem; margin: 0.75rem 0 0; color: var(--suave); }
+			h2 { margin: 2.75rem 0 1rem; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; letter-spacing: -0.025em; }
+			ul { list-style: none; margin: 0; padding: 0 0 3rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+			li a { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 0.8rem; background: #1a1836; color: #fff; text-decoration: none; }
+			li img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+			li span { padding: 0.65rem 0.85rem 0.8rem; color: var(--suave); font-size: 0.94rem; line-height: 1.35; }
+			li b { display: block; color: #fff; font-size: 1.12rem; }
+			li .todos { align-items: center; justify-content: center; padding: 1rem; background: var(--acento); color: var(--fondo); font-size: 1.12rem; font-weight: 800; line-height: 1.3; text-align: center; }
+			li a:hover { outline: 2px solid var(--acento); }
+			li .todos:hover { outline-color: #fff; }
+			a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+			@media (max-width: 40rem) {
+				.arte { height: 46svh; }
+				ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+			}
+		</style>
+	</head>
+	<body>
+		<a class="casa" href="https://ninidev20.dev/">NiniDev20</a>
+		<main>
+			<div class="arte">
+				<picture>
+					<source type="image/avif" srcset="/myria/portada/myria-1024.avif 1024w, /myria/portada/myria-1672.avif 1672w" sizes="max(100vw, 82svh)" />
+					<img src="/myria/portada/myria-1024.webp" alt="Islas de bloques que flotan sobre las nubes al atardecer, unidas por un puente, con un faro, una casa y cascadas" width="1672" height="941" fetchpriority="high" />
+				</picture>
+			</div>
+			<div class="ancho">
+				<div class="dice">
+					<p class="pronto">Próximamente</p>
+					<h1>Myria</h1>
+					<p class="frase">Un mundo por bloques.</p>
+					<p>Myria está cerrada mientras la preparamos. Cuando abra podrás levantar tu casa, explorar y jugar con tus amigos.</p>
+					<p>¿Ya tenías mundos? Siguen guardados en este navegador.</p>
+				</div>
+				<h2>Mientras tanto, juega</h2>
+				<ul>
+					<li><a href="https://ninidev20.dev/heliara/"><img src="https://ninidev20.dev/juegos/clips/heliara.webp" alt="" width="640" height="360" loading="lazy" decoding="async" /><span><b>Heliara</b> Carreras con objetos</span></a></li>
+					<li><a href="https://ninidev20.dev/zadkira/"><img src="https://ninidev20.dev/juegos/clips/zadkira.webp" alt="" width="640" height="360" loading="lazy" decoding="async" /><span><b>Zadkira</b> Zombis por oleadas</span></a></li>
+					<li><a href="https://ninidev20.dev/villamona/"><img src="https://ninidev20.dev/juegos/clips/villamona.webp" alt="" width="640" height="360" loading="lazy" decoding="async" /><span><b>Villamona</b> Casas y ropa junto al mar</span></a></li>
+					<li><a href="https://ninidev20.dev/pumzaka/"><img src="https://ninidev20.dev/juegos/clips/pumzaka.webp" alt="" width="640" height="360" loading="lazy" decoding="async" /><span><b>Pumzaka</b> Disparos contra bots</span></a></li>
+					<li><a href="https://ninidev20.dev/noctara/"><img src="https://ninidev20.dev/juegos/clips/noctara.webp" alt="" width="640" height="360" loading="lazy" decoding="async" /><span><b>Noctara</b> Acción y hordas sin fin</span></a></li>
+					<li><a class="todos" href="https://ninidev20.dev/recreo/">Ver todos en Recreo</a></li>
+				</ul>
+			</div>
+		</main>
+	</body>
+</html>
