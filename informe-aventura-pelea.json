@@ -1,8 +1,8 @@
 {
-	"fecha": "2026-12-29T03:21:00.801Z",
+	"fecha": "2026-12-29T04:01:04.015Z",
 	"gpu": false,
 	"aventura-pelea": {
-		"caidasDelPiloto": 1,
+		"caidasDelPiloto": 2,
 		"errores": []
 	}
 }
