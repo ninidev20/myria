@@ -16,6 +16,7 @@
 		type Motivo,
 		type VistaMesa
 	} from '@myria/nucleo';
+	import CuboBloque from '#lib/juego/CuboBloque.svelte';
 	import type { Escena } from '#lib/juego/escena.ts';
 	import { COLORES_AVATAR } from '#lib/juego/avatar.ts';
 	import Explorador from '../vista/Explorador.svelte';
@@ -229,11 +230,10 @@
 			<button
 				type="button"
 				class="material"
-				style="--color: {RANURAS[ranura].color}"
 				aria-label="Material: {RANURAS[ranura].nombre}. Tocar para cambiar"
 				onclick={() => (ranura = (ranura + 1) % RANURAS.length)}
 			>
-				<i></i>
+				<CuboBloque id={RANURAS[ranura].id} />
 			</button>
 			<button type="button" class="grande listo" class:marcado={estoyListo} aria-pressed={estoyListo} onclick={cambiarListo}>
 				{estoyListo ? 'Listo ✓' : 'Listo'}
@@ -249,13 +249,12 @@
 						type="button"
 						class="ranura"
 						class:activa={i === ranura}
-						style="--color: {m.color}"
 						title={m.nombre}
 						aria-label={m.nombre}
 						aria-pressed={i === ranura}
 						onclick={() => (ranura = i)}
 					>
-						<b>{i + 1}</b><i></i>
+						<b>{i + 1}</b><CuboBloque id={m.id} />
 					</button>
 				{/each}
 			</div>
@@ -595,38 +594,27 @@
 	}
 
 	.ranura {
-		width: 49px;
-		height: 49px;
+		width: 52px;
+		height: 52px;
 		position: relative;
 		display: grid;
 		place-items: center;
 		padding: 0;
-		background: #203044;
+		background: #101a29;
 		box-shadow: none;
 	}
 
 	.ranura.activa {
 		border: 2px solid #f4b81c;
-		background: #374658;
+		background: #1f2d41;
 	}
 
 	.ranura b {
 		position: absolute;
 		top: 2px;
 		left: 5px;
-		font-size: 9px;
-	}
-
-	.ranura i,
-	.material i {
-		display: block;
-		background: var(--color);
-		width: 20px;
-		height: 20px;
-		border-radius: 4px;
-		box-shadow:
-			inset 2px 2px 0 #fff4,
-			inset -2px -2px 0 #0004;
+		font-size: 10px;
+		text-shadow: 0 1px 2px #0b1422, 0 0 3px #0b1422;
 	}
 
 	@media (max-width: 750px), (pointer: coarse) {

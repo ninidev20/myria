@@ -1,7 +1,7 @@
 // Datos y descargas del kit 3D de Isla Umbral (kit-3d-v1 de Arais). Los archivos están en
 // `static/arte/umbral/` y los prepara `herramientas/kit-umbral.py`. Nada de esto se descarga en
 // la portada ni en Mis mundos: solo /jugar, y después de que el jugador ya se puede mover.
-import * as THREE from 'three';
+import type { NombrePlanta, NombreTextura } from './pixeles';
 import type { Superficie } from './malla';
 import { archivo } from '../rutas';
 import { RUTA_MODELOS_V2 } from './modelos-v2';
@@ -10,24 +10,26 @@ import { RUTA_MODELOS_V2 } from './modelos-v2';
 export const RUTA_KIT = '/arte/umbral';
 const urlKit = (nombre: string) => archivo(`${RUTA_KIT}/${nombre}`);
 
-/** Del `texturas/materiales.json` del kit: color base (sRGB), aspereza y escala del relieve. */
-export const MATERIALES_KIT: Record<Superficie, { color: string; aspereza: number; relieve: number }> = {
-	'piedra-crema': { color: '#E1CAA4', aspereza: 0.79, relieve: 0.7 },
-	'pizarra-verde-azulada': { color: '#486F71', aspereza: 0.85, relieve: 0.7 },
-	'pasto-superior': { color: '#609445', aspereza: 0.93, relieve: 0.7 },
-	'tierra-lateral': { color: '#80674D', aspereza: 0.93, relieve: 0.7 },
-	'arcilla-mostaza': { color: '#C99A5E', aspereza: 0.83, relieve: 0.7 },
-	'piedra-lila': { color: '#81758C', aspereza: 0.88, relieve: 0.7 },
-	'agua-turquesa': { color: '#4EA49F', aspereza: 0.28, relieve: 0.5 }
+/** Qué dibujo de pixeles.ts lleva cada superficie. */
+export const TEXTURA_KIT: Record<Superficie, NombreTextura> = {
+	'piedra-crema': 'marfil',
+	'pizarra-verde-azulada': 'pizarra',
+	'pasto-superior': 'pasto',
+	'tierra-lateral': 'tierra',
+	'arcilla-mostaza': 'ambar',
+	'piedra-lila': 'basalto',
+	'agua-turquesa': 'agua'
 };
 
-/** Del `vegetacion/plantas.json`: tamaño del plano en metros y altura del pivote (desde abajo). */
-export const PLANTAS: Record<string, { ancho: number; alto: number; pivote: number }> = {
-	'roseta-jade': { ancho: 1.5254, alto: 1.2116, pivote: 0.189453 },
-	'mata-lanzas': { ancho: 1.2394, alto: 1.2442, pivote: 0.183594 },
-	'helecho-terraza': { ancho: 1.5273, alto: 1.4317, pivote: 0.177734 },
-	'flores-marfil': { ancho: 1.4357, alto: 1.2162, pivote: 0.173828 }
-};
+/** Plantas del mapa: tamaño del plano en metros (32 píxeles por metro) y altura de la raíz. */
+export const PLANTAS = {
+	'roseta-jade': { ancho: 1.5, alto: 1.25, pivote: 0.12 },
+	'mata-lanzas': { ancho: 1.25, alto: 1.25, pivote: 0.14 },
+	'helecho-terraza': { ancho: 1.5, alto: 1.4375, pivote: 0.12 },
+	'flores-marfil': { ancho: 1.4375, alto: 1.25, pivote: 0.14 }
+} satisfies Partial<Record<NombrePlanta, { ancho: number; alto: number; pivote: number }>>;
+export type Planta = keyof typeof PLANTAS;
+export const esPlanta = (id: string | undefined): id is Planta => !!id && id in PLANTAS;
 
 /** Alto de cada pieza en metros (catálogo del kit), para apoyarla en su cota. */
 export const ALTO_PIEZA: Record<string, number> = {
@@ -48,31 +50,6 @@ export async function bajarPiezas(señal?: AbortSignal): Promise<ArrayBuffer> {
 	if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes.buffer;
 	const flujo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
 	return new Response(flujo).arrayBuffer();
-}
-
-const cargador = new THREE.TextureLoader();
-
-/** Textura del kit que se repite por metro (albedo en sRGB, normal lineal). */
-export async function texturaKit(archivo: string, color: boolean, anisotropia: number): Promise<THREE.Texture> {
-	const t = await cargador.loadAsync(urlKit(archivo));
-	t.wrapS = t.wrapT = THREE.RepeatWrapping;
-	t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-	t.anisotropy = anisotropia;
-	t.needsUpdate = true;
-	return t;
-}
-
-/** Imagen sin repetir (plantas). */
-export async function imagenKit(archivo: string, mipmaps: boolean): Promise<THREE.Texture> {
-	const t = await cargador.loadAsync(urlKit(archivo));
-	t.colorSpace = THREE.SRGBColorSpace;
-	if (!mipmaps) {
-		// Sin mipmaps el panorama no muestra la línea de la unión al dar la vuelta completa.
-		t.generateMipmaps = false;
-		t.minFilter = THREE.LinearFilter;
-	}
-	t.needsUpdate = true;
-	return t;
 }
 
 /** Bytes de un modelo v2 del árbol o del arco (nombres en `modelos-v2.ts`). */

@@ -26,14 +26,10 @@ describe('perfiles de calidad', () => {
 		expect(calidadInicial('ultra', 'otra', true)).toEqual({ calidad: 'medio', escala: 1, fija: false });
 	});
 
-	test('bajo no descarga relieve, plantas ni sombras, y nunca más de 512 px de textura', () => {
-		expect(PERFILES.bajo.relieve).toBe(false);
+	test('bajo va sin plantas, sombras ni suavizado', () => {
 		expect(PERFILES.bajo.plantas).toBe(false);
 		expect(PERFILES.bajo.sombras).toBe(0);
 		expect(PERFILES.bajo.antialias).toBe(false);
-		expect(PERFILES.bajo.texturas).toBe(512);
-		expect(PERFILES.medio.texturas).toBe(512);
-		expect(PERFILES.alto.texturas).toBe(1024);
 	});
 
 	test('todos tienen pasto, flores y nubes, y crecen con la calidad', () => {
