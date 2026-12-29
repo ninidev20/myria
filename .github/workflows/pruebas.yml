@@ -5,7 +5,7 @@ name: Pruebas
 
 on:
   push:
-    branches-ignore: [main, capturas]
+    branches-ignore: [main, capturas, ver-pausa]
 
 permissions:
   contents: read

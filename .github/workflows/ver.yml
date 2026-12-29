@@ -1,0 +1,18 @@
+name: Ver la pausa
+on: { push: { branches: [ver-pausa] } }
+permissions: { contents: write }
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global bun@1.4.4 && bun install --frozen-lockfile
+      - run: MYRIA_JUEGO=1 bun run build && mv build /tmp/juego && bun run build && mv build /tmp/pausa
+      - run: mkdir /tmp/v && cp ver.mjs /tmp/v && cd /tmp/v && npm init -y >/dev/null && npm i playwright && npx playwright install --with-deps chromium firefox webkit
+      - run: cd /tmp/v && node ver.mjs
+      - if: always()
+        run: |
+          mkdir /tmp/r && cd /tmp/r && git init -q -b ver-pausa-fotos && cp -r /tmp/v/fotos . && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Fotos [skip ci]"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ver-pausa-fotos
